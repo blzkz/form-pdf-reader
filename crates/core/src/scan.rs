@@ -253,11 +253,15 @@ fn adaptive_threshold(gray: &[u8], w: usize, h: usize) -> Vec<u8> {
     out
 }
 
-/// Una página escaneada: la foto en JPEG y su tamaño en píxeles.
+/// Una página escaneada y su tamaño en píxeles: la foto en JPEG o, con
+/// `gray`, sus píxeles en gris (un byte cada uno, por filas desde arriba),
+/// que van al PDF sin pérdida (lo propio de una página en blanco y negro:
+/// ocupa mucho menos que en JPEG y las letras quedan limpias).
 pub struct ScanImage {
-    pub jpeg: Vec<u8>,
+    pub data: Vec<u8>,
     pub width: u32,
     pub height: u32,
+    pub gray: bool,
 }
 
 struct JpegReader<'a>(&'a [u8]);
@@ -295,8 +299,11 @@ pub fn images_to_pdf(pages: &[ScanImage]) -> Result<Vec<u8>> {
                     bail!("la página {} no tiene tamaño", i + 1);
                 }
                 // PDFium no lo comprueba: un JPEG empieza por FF D8 FF.
-                if !p.jpeg.starts_with(&[0xFF, 0xD8, 0xFF]) {
+                if !p.gray && !p.data.starts_with(&[0xFF, 0xD8, 0xFF]) {
                     bail!("la página {} no es una imagen JPEG válida", i + 1);
+                }
+                if p.gray && p.data.len() != p.width as usize * p.height as usize {
+                    bail!("la página {} no tiene los píxeles de su tamaño", i + 1);
                 }
                 let (w, h) = (p.width as f64, p.height as f64);
                 let (pw, ph) = if h >= w { (A4_WIDTH, A4_WIDTH * h / w) } else { (A4_WIDTH * w / h, A4_WIDTH) };
@@ -305,13 +312,30 @@ pub fn images_to_pdf(pages: &[ScanImage]) -> Result<Vec<u8>> {
                     bail!("PDFium no pudo crear la página {}", i + 1);
                 }
                 let img = sys::FPDFPageObj_NewImageObj(doc);
-                let reader = JpegReader(&p.jpeg);
-                let mut access = sys::FPDF_FILEACCESS { m_FileLen: p.jpeg.len() as c_ulong, m_GetBlock: Some(read_block), m_Param: &reader as *const JpegReader as *mut c_void };
-                let ok = sys::FPDFImageObj_LoadJpegFileInline(&mut page, 1, img, &mut access) != 0;
+                let ok = if p.gray {
+                    // Una imagen de 8 bits con su paleta de grises, que PDFium comprime sin pérdida al guardar.
+                    let bmp = sys::FPDFBitmap_CreateEx(p.width as c_int, p.height as c_int, sys::FPDFBitmap_Gray as c_int, std::ptr::null_mut(), 0);
+                    if bmp.is_null() {
+                        false
+                    } else {
+                        let stride = sys::FPDFBitmap_GetStride(bmp) as usize;
+                        let dst = std::slice::from_raw_parts_mut(sys::FPDFBitmap_GetBuffer(bmp) as *mut u8, stride * p.height as usize);
+                        for (d, s) in dst.chunks_exact_mut(stride).zip(p.data.chunks_exact(p.width as usize)) {
+                            d[..s.len()].copy_from_slice(s);
+                        }
+                        let ok = sys::FPDFImageObj_SetBitmap(&mut page, 1, img, bmp) != 0;
+                        sys::FPDFBitmap_Destroy(bmp);
+                        ok
+                    }
+                } else {
+                    let reader = JpegReader(&p.data);
+                    let mut access = sys::FPDF_FILEACCESS { m_FileLen: p.data.len() as c_ulong, m_GetBlock: Some(read_block), m_Param: &reader as *const JpegReader as *mut c_void };
+                    sys::FPDFImageObj_LoadJpegFileInline(&mut page, 1, img, &mut access) != 0
+                };
                 if !ok {
                     sys::FPDFPageObj_Destroy(img);
                     sys::FPDF_ClosePage(page);
-                    bail!("la página {} no es una imagen JPEG válida", i + 1);
+                    bail!("la página {} no es una imagen válida", i + 1);
                 }
                 sys::FPDFImageObj_SetMatrix(img, pw, 0.0, 0.0, ph, 0.0, 0.0);
                 sys::FPDFPage_InsertObject(page, img);

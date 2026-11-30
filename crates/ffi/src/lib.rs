@@ -412,12 +412,15 @@ pub enum ScanFilter {
     BlackWhite,
 }
 
-/// A scanned page: the photo as JPEG and its size in pixels.
+/// A scanned page and its size in pixels: the photo as a JPEG or, with
+/// `gray`, its pixels in grey (one byte each, row by row from the top),
+/// which go in the PDF without loss (for black and white pages).
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ScanPage {
-    pub jpeg: Vec<u8>,
+    pub data: Vec<u8>,
     pub width: u32,
     pub height: u32,
+    pub gray: bool,
 }
 
 /// Finds the sheet of paper in a grey photo (`width`×`height`, best around
@@ -444,7 +447,7 @@ pub fn scan_filter(rgba: Vec<u8>, width: u32, height: u32, filter: ScanFilter) -
 #[uniffi::export]
 pub fn scan_pdf(pages: Vec<ScanPage>) -> Result<Vec<u8>, PdfError> {
     pdfium::init();
-    let pages: Vec<form_pdf_reader::scan::ScanImage> = pages.into_iter().map(|p| form_pdf_reader::scan::ScanImage { jpeg: p.jpeg, width: p.width, height: p.height }).collect();
+    let pages: Vec<form_pdf_reader::scan::ScanImage> = pages.into_iter().map(|p| form_pdf_reader::scan::ScanImage { data: p.data, width: p.width, height: p.height, gray: p.gray }).collect();
     form_pdf_reader::scan::images_to_pdf(&pages).map_err(|e| PdfError::Save(format!("{e:#}")))
 }
 

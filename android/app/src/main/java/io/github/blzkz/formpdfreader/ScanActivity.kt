@@ -52,9 +52,10 @@ import uniffi.form_pdf_reader_ffi.scanPdf
  * app needs no camera permission) or chosen from the gallery. For each
  * page the sheet is found in the photo (its corners can be moved), the
  * perspective straightened and a filter applied (colour, grey, or black
- * and white like a photocopy). The pages can go in the PDF smaller and
- * more compressed, for a file that weighs less, or with all the pixels of
- * the photo. The result is a PDF in the cache, returned in [EXTRA_PATH].
+ * and white like a photocopy, kept without loss). The pages can go in the
+ * PDF smaller and more compressed, for a file that weighs less, or with
+ * all the pixels of the photo. The result is a PDF in the cache, returned
+ * in [EXTRA_PATH].
  *
  * Everything happens on the device, with the app's own code.
  */
@@ -63,7 +64,7 @@ class ScanActivity : AppCompatActivity() {
     private class Page(val photo: File, var corners: FloatArray, var quarter: Int = 0, var filter: ScanFilter) {
         /** Turned by hand: the model does not turn it. */
         var manual = false
-        /** The finished page (JPEG) and its size, once cropped. */
+        /** The finished page (a JPEG, or a PNG if it is black and white) and its size, once cropped. */
         var output: File? = null
         var width = 0
         var height = 0
@@ -415,9 +416,7 @@ class ScanActivity : AppCompatActivity() {
             Io.run({
                 val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 out.copyPixelsFromBuffer(ByteBuffer.wrap(px))
-                val f = File(dir, "pagina-${System.nanoTime()}.jpg")
-                f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
-                Pair(out, f)
+                Pair(out, save(out, "pagina", filter == ScanFilter.BLACK_WHITE, JPEG_QUALITY))
             }) { s ->
                 working(false)
                 val (bmp, f) = s.getOrElse { e -> return@run fail(e) }
@@ -519,7 +518,7 @@ class ScanActivity : AppCompatActivity() {
         qualityButton.text = if (pdfSize > 0) getString(R.string.scan_quality_size, name, Formatter.formatShortFileSize(this, pdfSize)) else name
     }
 
-    /** The page (the JPEG [page], made from [source]) as it goes in the PDF with [q]. */
+    /** The page (the file [page], made from [source]) as it goes in the PDF with [q]. */
     private fun make(page: File, source: Source, q: Quality): File = if (q == Quality.ORIGINAL) original(source) else reduce(page, q)
 
     /**
@@ -540,21 +539,33 @@ class ScanActivity : AppCompatActivity() {
         val px = scanFilter(rgba, w.toUInt(), h.toUInt(), s.filter)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.copyPixelsFromBuffer(ByteBuffer.wrap(px))
-        val f = File(dir, "original-${System.nanoTime()}.jpg")
-        f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, q.jpeg, it) }
+        val f = save(out, "original", s.filter == ScanFilter.BLACK_WHITE, q.jpeg)
         out.recycle()
         return f
     }
 
-    /** [page] (a JPEG) as it goes in the PDF with [q]: itself, or a smaller copy. */
+    /**
+     * A page in a file of the scan: a JPEG of quality [jpeg], or with
+     * [lossless] (black and white pages) a grey PNG, which weighs many
+     * times less and keeps the letters clean.
+     */
+    private fun save(page: Bitmap, name: String, lossless: Boolean, jpeg: Int): File {
+        if (!lossless) {
+            return File(dir, "$name-${System.nanoTime()}.jpg").also { f -> f.outputStream().use { page.compress(Bitmap.CompressFormat.JPEG, jpeg, it) } }
+        }
+        val rgba = ByteBuffer.allocate(page.width * page.height * 4).also { page.copyPixelsToBuffer(it) }.array()
+        // Black or white: a page made smaller has greys at the edges of the strokes.
+        val gray = ByteArray(page.width * page.height) { i -> if (rgba[4 * i].toInt() and 0xFF < 128) 0 else -1 }
+        return File(dir, "$name-${System.nanoTime()}.png").also { GrayPng.write(it, gray, page.width, page.height) }
+    }
+
+    /** [page] as it goes in the PDF with [q]: itself, or a smaller copy (of the same kind of file). */
     private fun reduce(page: File, q: Quality): File {
         if (q == Quality.HIGH) return page
         val src = requireNotNull(BitmapFactory.decodeFile(page.absolutePath)) { page.name }
         val s = min(1f, q.side.toFloat() / max(src.width, src.height))
         val small = if (s < 1f) Bitmap.createScaledBitmap(src, max(1, (src.width * s).roundToInt()), max(1, (src.height * s).roundToInt()), true) else src
-        val f = File(dir, "reducida-${System.nanoTime()}.jpg")
-        f.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, q.jpeg, it) }
-        return f
+        return save(small, "reducida", page.extension == "png", q.jpeg)
     }
 
     // -----------------------------------------------------------------------
@@ -570,9 +581,15 @@ class ScanActivity : AppCompatActivity() {
             done.map { (out, ready, source) ->
                 // The original that cannot be made (no memory for the whole photo): the page as it was scanned.
                 val f = ready ?: if (q == Quality.ORIGINAL) runCatching { original(source) }.getOrDefault(out) else reduce(out, q)
-                val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(f.absolutePath, size)
-                ScanPage(f.readBytes(), size.outWidth.toUInt(), size.outHeight.toUInt())
+                if (f.extension == "png") {
+                    // A black and white page: its pixels, which go in the PDF without loss.
+                    val (gray, w, h) = GrayPng.read(f)
+                    ScanPage(gray, w.toUInt(), h.toUInt(), true)
+                } else {
+                    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(f.absolutePath, size)
+                    ScanPage(f.readBytes(), size.outWidth.toUInt(), size.outHeight.toUInt(), false)
+                }
             }
         }) { r ->
             val list = r.getOrElse { e ->
