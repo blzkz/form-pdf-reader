@@ -262,13 +262,16 @@
     <string name="scan_error">Impossible de numériser : %1$s</string>
     <string name="scan_ocr">Reconnaître le texte (OCR)</string>
     <string name="scan_quality">Qualité et taille du PDF</string>
+    <string name="scan_quality_original">Qualité d’origine</string>
     <string name="scan_quality_high">Qualité élevée</string>
     <string name="scan_quality_medium">Qualité moyenne</string>
     <string name="scan_quality_low">Qualité basse</string>
-    <string name="scan_quality_high_choice">Qualité élevée (plus lourd)</string>
+    <string name="scan_quality_original_choice">Qualité d’origine (photo entière)</string>
+    <string name="scan_quality_high_choice">Qualité élevée</string>
     <string name="scan_quality_medium_choice">Qualité moyenne</string>
     <string name="scan_quality_low_choice">Qualité basse (plus léger)</string>
     <string name="scan_quality_size">%1$s · ≈ %2$s</string>
+    <string name="scan_quality_original_failed">Mémoire insuffisante pour la qualité d’origine : la qualité élevée est utilisée.</string>
     <string name="ocr_action">Reconnaître le texte (OCR)</string>
     <string name="ocr_working">Reconnaissance du texte…</string>
     <string name="ocr_progress">Reconnaissance du texte : page %1$d sur %2$d</string>
