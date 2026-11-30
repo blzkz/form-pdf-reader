@@ -189,7 +189,7 @@
     <string name="dsig_locked">Documento bloccato da una firma digitale: non si può modificare né firmare di nuovo.</string>
     <string name="dsig_locked_save">Questo documento è bloccato da una firma digitale: non si può modificare né salvare. Puoi condividerlo o stamparlo.</string>
     <string name="annotate">Annota</string>
-    <string name="organize_pages">Organizza pagine</string>
+    <string name="edit_pages">Modifica pagine</string>
     <string name="annot_select">Seleziona</string>
     <string name="annot_highlight">Evidenzia</string>
     <string name="annot_underline">Sottolinea</string>
@@ -222,6 +222,9 @@
     <string name="pages_extract">Estrai pagine…</string>
     <string name="pages_insert">Inserisci PDF…</string>
     <string name="pages_scan">Inserisci pagine scansionate…</string>
+    <string name="pages_extract_short">Estrai</string>
+    <string name="pages_insert_short">Inserisci PDF</string>
+    <string name="pages_scan_short">Scansiona</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="close">Chiudi</string>
     <string name="pages_selected">%1$d selezionate</string>
@@ -258,6 +261,14 @@
     <string name="scan_page_of">Pagina %1$d di %2$d</string>
     <string name="scan_error">Impossibile scansionare: %1$s</string>
     <string name="scan_ocr">Riconosci il testo (OCR)</string>
+    <string name="scan_quality">Qualità e dimensione del PDF</string>
+    <string name="scan_quality_high">Qualità alta</string>
+    <string name="scan_quality_medium">Qualità media</string>
+    <string name="scan_quality_low">Qualità bassa</string>
+    <string name="scan_quality_high_choice">Qualità alta (file grande)</string>
+    <string name="scan_quality_medium_choice">Qualità media</string>
+    <string name="scan_quality_low_choice">Qualità bassa (file piccolo)</string>
+    <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Riconosci testo (OCR)</string>
     <string name="ocr_working">Riconoscimento del testo…</string>
     <string name="ocr_progress">Riconoscimento del testo: pagina %1$d di %2$d</string>

@@ -82,6 +82,8 @@ pub struct PdfApp {
     digital_dialog: Option<crate::digital_sign::DigitalSignDialog>,
     /// Pedido abrir el diálogo de firma digital (desde la barra).
     digital_requested: bool,
+    /// Pedido abrir "Editar páginas" (desde la barra).
+    pages_requested: bool,
     /// Firma digital esperando a que se elija el sitio en la página.
     digital_pending: Option<Box<crate::digital_sign::SignPlan>>,
     update_dialog: Option<crate::update::UpdateDialog>,
@@ -123,6 +125,7 @@ impl PdfApp {
             print_dialog: None,
             digital_dialog: None,
             digital_requested: false,
+            pages_requested: false,
             digital_pending: None,
             update_dialog: None,
             pages_dialog: None,
@@ -628,6 +631,7 @@ impl PdfApp {
             });
             let search_focus = &mut self.search_focus;
             let digital_requested = &mut self.digital_requested;
+            let pages_requested = &mut self.pages_requested;
             let status = &mut self.status;
             let Some(Tab { view: v, search, dirty, .. }) = self.tabs.get_mut(self.active) else { return };
             separator(ui);
@@ -690,6 +694,11 @@ impl PdfApp {
                 } else {
                     v.start_annotating();
                 }
+            }
+            // Editar páginas: mover, girar, borrar, extraer e insertar.
+            let r = ui.add_enabled_ui(v.doc.can_edit_pages() && !locked, |ui| theme::icon_button(ui, icon::SQUARES_FOUR, t!("pages.button_tip"))).inner;
+            if r.on_disabled_hover_text(t!("pages.unavailable")).clicked() {
+                *pages_requested = true;
             }
             match action {
                 Some(crate::signatures::Action::Digital) => *digital_requested = true,
@@ -1324,6 +1333,9 @@ impl PdfApp {
 
     fn pages_window(&mut self, ctx: &egui::Context) {
         use crate::pages::Outcome;
+        if std::mem::take(&mut self.pages_requested) {
+            self.open_pages();
+        }
         let Some(d) = self.pages_dialog.as_mut() else { return };
         let Some(tab) = self.tabs.get(self.active) else {
             self.pages_dialog = None;
@@ -1817,8 +1829,8 @@ impl ToolbarFit {
         const BUTTON: f32 = 36.0;
         const SEP: f32 = 13.0;
         let need = |f: &ToolbarFit| {
-            // Herramientas y los botones de firmar y anotar.
-            let mut n = SEP + 2.0 * BUTTON + if f.tool_labels { w.tools_labels } else { w.tools_icons };
+            // Herramientas y los botones de firmar, anotar y editar páginas.
+            let mut n = SEP + 3.0 * BUTTON + if f.tool_labels { w.tools_labels } else { w.tools_icons };
             if paged && f.page_nav {
                 n += SEP + 2.0 * BUTTON + if f.page_long { w.page_long } else { w.page_short };
                 if f.layouts {

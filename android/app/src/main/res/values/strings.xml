@@ -190,7 +190,7 @@
     <string name="dsig_locked">Document locked by a digital signature: it cannot be changed or signed again.</string>
     <string name="dsig_locked_save">This document is locked by a digital signature: it cannot be changed or saved. You can share or print it.</string>
     <string name="annotate">Annotate</string>
-    <string name="organize_pages">Organise pages</string>
+    <string name="edit_pages">Edit pages</string>
     <string name="annot_select">Select</string>
     <string name="annot_highlight">Highlight</string>
     <string name="annot_underline">Underline</string>
@@ -223,6 +223,9 @@
     <string name="pages_extract">Extract pages…</string>
     <string name="pages_insert">Insert PDF…</string>
     <string name="pages_scan">Insert scanned pages…</string>
+    <string name="pages_extract_short">Extract</string>
+    <string name="pages_insert_short">Insert PDF</string>
+    <string name="pages_scan_short">Scan</string>
     <string name="select_all">Select all</string>
     <string name="close">Close</string>
     <string name="pages_selected">%1$d selected</string>
@@ -259,6 +262,14 @@
     <string name="scan_page_of">Page %1$d of %2$d</string>
     <string name="scan_error">Could not scan: %1$s</string>
     <string name="scan_ocr">Read the text (OCR)</string>
+    <string name="scan_quality">Quality and size of the PDF</string>
+    <string name="scan_quality_high">High quality</string>
+    <string name="scan_quality_medium">Medium quality</string>
+    <string name="scan_quality_low">Low quality</string>
+    <string name="scan_quality_high_choice">High quality (largest file)</string>
+    <string name="scan_quality_medium_choice">Medium quality</string>
+    <string name="scan_quality_low_choice">Low quality (smallest file)</string>
+    <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Recognise text (OCR)</string>
     <string name="ocr_working">Reading the text…</string>
     <string name="ocr_progress">Reading the text: page %1$d of %2$d</string>

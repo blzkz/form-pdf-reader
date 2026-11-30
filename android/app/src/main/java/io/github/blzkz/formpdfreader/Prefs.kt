@@ -9,6 +9,7 @@ object Prefs {
     private const val CONTINUOUS_XFA = "continuous_xfa"
     private const val SCAN_FILTER = "scan_filter"
     private const val SCAN_OCR = "scan_ocr"
+    private const val SCAN_QUALITY = "scan_quality"
 
     private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -40,5 +41,12 @@ object Prefs {
 
     fun setScanOcr(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean(SCAN_OCR, on).apply()
+    }
+
+    /** How much scanned pages are reduced in the PDF (the name of a ScanActivity quality). */
+    fun scanQuality(c: Context): String = prefs(c).getString(SCAN_QUALITY, null) ?: "HIGH"
+
+    fun setScanQuality(c: Context, name: String) {
+        prefs(c).edit().putString(SCAN_QUALITY, name).apply()
     }
 }
