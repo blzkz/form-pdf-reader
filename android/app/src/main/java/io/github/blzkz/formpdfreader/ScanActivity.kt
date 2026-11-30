@@ -13,9 +13,12 @@ import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.Formatter
+import android.view.Menu
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,8 +52,9 @@ import uniffi.form_pdf_reader_ffi.scanPdf
  * app needs no camera permission) or chosen from the gallery. For each
  * page the sheet is found in the photo (its corners can be moved), the
  * perspective straightened and a filter applied (colour, grey, or black
- * and white like a photocopy). The result is a PDF in the cache, returned
- * in [EXTRA_PATH].
+ * and white like a photocopy). The pages can go in the PDF smaller and
+ * more compressed, for a file that weighs less. The result is a PDF in the
+ * cache, returned in [EXTRA_PATH].
  *
  * Everything happens on the device, with the app's own code.
  */
@@ -63,6 +67,34 @@ class ScanActivity : AppCompatActivity() {
         var output: File? = null
         var width = 0
         var height = 0
+        /** [output] smaller and more compressed, as it goes in the PDF with [reducedFor]. */
+        var reduced: File? = null
+        var reducedFor: Quality? = null
+
+        /** The page as it goes in the PDF with [q], if it is ready. */
+        fun inPdf(q: Quality): File? = if (q == Quality.HIGH) output else reduced?.takeIf { reducedFor == q }
+
+        fun dropOutput() {
+            output?.delete()
+            output = null
+            dropReduced()
+        }
+
+        fun dropReduced() {
+            reduced?.delete()
+            reduced = null
+            reducedFor = null
+        }
+    }
+
+    /**
+     * How the pages go in the PDF: their longest side in pixels and the
+     * quality of the JPEG. The first is the page as it was scanned.
+     */
+    private enum class Quality(val side: Int, val jpeg: Int, val title: Int, val choice: Int) {
+        HIGH(OUT_SIDE.toInt(), JPEG_QUALITY, R.string.scan_quality_high, R.string.scan_quality_high_choice),
+        MEDIUM(1600, 70, R.string.scan_quality_medium, R.string.scan_quality_medium_choice),
+        LOW(1240, 55, R.string.scan_quality_low, R.string.scan_quality_low_choice),
     }
 
     private lateinit var toolbar: MaterialToolbar
@@ -79,6 +111,7 @@ class ScanActivity : AppCompatActivity() {
     private lateinit var add: MaterialButton
     private lateinit var next: MaterialButton
     private lateinit var ocr: com.google.android.material.checkbox.MaterialCheckBox
+    private lateinit var qualityButton: MaterialButton
 
     private val pages = mutableListOf<Page>()
     private var current = -1
@@ -89,6 +122,11 @@ class ScanActivity : AppCompatActivity() {
     private var pendingPhoto: File? = null
     private var replacing = -1
     private var busy = false
+
+    private var quality = Quality.HIGH
+    /** What the pages weigh in the PDF with [quality], or -1 while it is worked out. */
+    private var pdfSize = -1L
+    private var sizeRun = 0
 
     private val dir by lazy { File(cacheDir, "scan").apply { mkdirs() } }
 
@@ -125,6 +163,9 @@ class ScanActivity : AppCompatActivity() {
         ocr = findViewById(R.id.scan_ocr)
         ocr.isChecked = Prefs.scanOcr(this)
         ocr.setOnCheckedChangeListener { _, on -> Prefs.setScanOcr(this, on) }
+        qualityButton = findViewById(R.id.scan_quality)
+        quality = runCatching { Quality.valueOf(Prefs.scanQuality(this)) }.getOrDefault(Quality.HIGH)
+        qualityButton.setOnClickListener { chooseQuality() }
         crop = CropView(this)
         area.addView(crop, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
@@ -238,8 +279,9 @@ class ScanActivity : AppCompatActivity() {
         replacing = -1
         if (at != null) {
             pages[at].photo.delete()
-            pages[at].output?.delete()
+            pages[at].dropOutput()
             pages[at] = page
+            refreshSize()
         } else {
             pages.add(page)
         }
@@ -278,8 +320,8 @@ class ScanActivity : AppCompatActivity() {
         // (x, y) → (1 − y, x); the corners keep their order from the top left.
         val r = FloatArray(8) { i -> if (i % 2 == 0) 1f - c[i + 1] else c[i - 1] }
         p.corners = floatArrayOf(r[6], r[7], r[0], r[1], r[2], r[3], r[4], r[5])
-        p.output?.delete()
-        p.output = null
+        p.dropOutput()
+        refreshSize()
         show(current)
     }
 
@@ -306,9 +348,14 @@ class ScanActivity : AppCompatActivity() {
                 updateUi()
             }
         } else {
-            p.output?.let { preview.setImageBitmap(BitmapFactory.decodeFile(it.absolutePath)) }
+            showResult(p)
         }
         updateUi()
+    }
+
+    /** The page as it goes in the PDF (as it was scanned, until the smaller copy is ready). */
+    private fun showResult(p: Page) {
+        (p.inPdf(quality) ?: p.output)?.let { preview.setImageBitmap(BitmapFactory.decodeFile(it.absolutePath)) }
     }
 
     /** Straightens the sheet of the current page and applies its filter. */
@@ -351,11 +398,12 @@ class ScanActivity : AppCompatActivity() {
             }) { s ->
                 working(false)
                 val (bmp, f) = s.getOrElse { e -> return@run fail(e) }
-                p.output?.delete()
+                p.dropOutput()
                 p.output = f
                 p.width = w
                 p.height = h
                 if (pages.getOrNull(current) === p) preview.setImageBitmap(bmp)
+                refreshSize()
                 updateUi()
             }
         }
@@ -364,8 +412,9 @@ class ScanActivity : AppCompatActivity() {
     private fun deletePage() {
         val p = pages.getOrNull(current) ?: return
         p.photo.delete()
-        p.output?.delete()
+        p.dropOutput()
         pages.removeAt(current)
+        refreshSize()
         straight = null
         val n = current.coerceAtMost(pages.size - 1)
         current = -1
@@ -373,14 +422,96 @@ class ScanActivity : AppCompatActivity() {
     }
 
     // -----------------------------------------------------------------------
+    // The quality of the pages in the PDF
+    // -----------------------------------------------------------------------
+
+    private fun chooseQuality() {
+        PopupMenu(this, qualityButton).apply {
+            for (q in Quality.entries) {
+                menu.add(0, q.ordinal, q.ordinal, q.choice).isChecked = q == quality
+            }
+            menu.setGroupCheckable(0, true, true)
+            setOnMenuItemClickListener { item ->
+                val q = Quality.entries[item.itemId]
+                if (q != quality) {
+                    quality = q
+                    Prefs.setScanQuality(this@ScanActivity, q.name)
+                    refreshSize()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    /**
+     * Makes the pages as they go in the PDF with the quality chosen (the
+     * ones not made yet) and adds up what they weigh.
+     */
+    private fun refreshSize() {
+        val run = ++sizeRun
+        val q = quality
+        pdfSize = -1L
+        updateQuality()
+        val jobs = pages.mapNotNull { p -> p.output?.let { Triple(p, it, p.inPdf(q)) } }
+        if (jobs.isEmpty()) return
+        // A page that changes meanwhile has no file to read: it is made again by the next run.
+        Io.run({ jobs.map { (_, out, ready) -> ready ?: runCatching { reduce(out, q) }.getOrNull() } }) { r ->
+            val files = r.getOrNull() ?: return@run
+            for ((i, job) in jobs.withIndex()) {
+                val (p, out, ready) = job
+                val f = files[i] ?: continue
+                if (f === ready || f === out) continue
+                // A smaller copy made now: for its page, unless that changed meanwhile.
+                if (p.output === out && quality == q && p.inPdf(q) == null) {
+                    p.dropReduced()
+                    p.reduced = f
+                    p.reducedFor = q
+                } else {
+                    f.delete()
+                }
+            }
+            if (run != sizeRun) return@run
+            val done = pages.filter { it.output != null }
+            pdfSize = if (done.all { it.inPdf(q) != null }) done.sumOf { it.inPdf(q)!!.length() } else -1L
+            updateQuality()
+            pages.getOrNull(current)?.takeIf { !cropping && !busy }?.let { showResult(it) }
+        }
+    }
+
+    private fun updateQuality() {
+        val name = getString(quality.title)
+        qualityButton.text = if (pdfSize > 0) getString(R.string.scan_quality_size, name, Formatter.formatShortFileSize(this, pdfSize)) else name
+    }
+
+    /** [page] (a JPEG) as it goes in the PDF with [q]: itself, or a smaller copy. */
+    private fun reduce(page: File, q: Quality): File {
+        if (q == Quality.HIGH) return page
+        val src = requireNotNull(BitmapFactory.decodeFile(page.absolutePath)) { page.name }
+        val s = min(1f, q.side.toFloat() / max(src.width, src.height))
+        val small = if (s < 1f) Bitmap.createScaledBitmap(src, max(1, (src.width * s).roundToInt()), max(1, (src.height * s).roundToInt()), true) else src
+        val f = File(dir, "reducida-${System.nanoTime()}.jpg")
+        f.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, q.jpeg, it) }
+        return f
+    }
+
+    // -----------------------------------------------------------------------
     // The PDF
     // -----------------------------------------------------------------------
 
     private fun finishPdf() {
-        val done = pages.filter { it.output != null }
+        val q = quality
+        val done = pages.mapNotNull { p -> p.output?.let { Pair(it, p.inPdf(q)) } }
         if (done.isEmpty()) return
         working(true)
-        Io.run({ done.map { ScanPage(it.output!!.readBytes(), it.width.toUInt(), it.height.toUInt()) } }) { r ->
+        Io.run({
+            done.map { (out, ready) ->
+                val f = ready ?: reduce(out, q)
+                val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, size)
+                ScanPage(f.readBytes(), size.outWidth.toUInt(), size.outHeight.toUInt())
+            }
+        }) { r ->
             val list = r.getOrElse { e ->
                 working(false)
                 return@run fail(e)
@@ -465,6 +596,7 @@ class ScanActivity : AppCompatActivity() {
         delete.isVisible = has
         add.isVisible = has && !cropping
         ocr.isVisible = has && !cropping
+        qualityButton.isVisible = has && !cropping
         next.isEnabled = !busy && has && (cropping || pages.any { it.output != null })
         next.setText(if (cropping) R.string.scan_crop else R.string.scan_save)
         hint.setText(if (!has) R.string.scan_empty_hint else if (cropping) R.string.scan_hint_crop else R.string.scan_hint_result)
@@ -518,6 +650,7 @@ class ScanActivity : AppCompatActivity() {
         replacing = s.getInt(STATE_REPLACING, -1)
         val c = s.getInt(STATE_CURRENT, -1)
         if (c in pages.indices) show(c)
+        refreshSize()
     }
 
     private fun fail(e: Throwable) {

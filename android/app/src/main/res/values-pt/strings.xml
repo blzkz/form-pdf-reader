@@ -258,6 +258,14 @@
     <string name="scan_page_of">Página %1$d de %2$d</string>
     <string name="scan_error">Não foi possível digitalizar: %1$s</string>
     <string name="scan_ocr">Reconhecer o texto (OCR)</string>
+    <string name="scan_quality">Qualidade e tamanho do PDF</string>
+    <string name="scan_quality_high">Qualidade alta</string>
+    <string name="scan_quality_medium">Qualidade média</string>
+    <string name="scan_quality_low">Qualidade baixa</string>
+    <string name="scan_quality_high_choice">Qualidade alta (ficheiro maior)</string>
+    <string name="scan_quality_medium_choice">Qualidade média</string>
+    <string name="scan_quality_low_choice">Qualidade baixa (ficheiro mais pequeno)</string>
+    <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Reconhecer texto (OCR)</string>
     <string name="ocr_working">A reconhecer o texto…</string>
     <string name="ocr_progress">A reconhecer o texto: página %1$d de %2$d</string>

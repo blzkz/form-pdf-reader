@@ -258,6 +258,14 @@
     <string name="scan_page_of">Pagina %1$d di %2$d</string>
     <string name="scan_error">Impossibile scansionare: %1$s</string>
     <string name="scan_ocr">Riconosci il testo (OCR)</string>
+    <string name="scan_quality">Qualità e dimensione del PDF</string>
+    <string name="scan_quality_high">Qualità alta</string>
+    <string name="scan_quality_medium">Qualità media</string>
+    <string name="scan_quality_low">Qualità bassa</string>
+    <string name="scan_quality_high_choice">Qualità alta (file più grande)</string>
+    <string name="scan_quality_medium_choice">Qualità media</string>
+    <string name="scan_quality_low_choice">Qualità bassa (file più piccolo)</string>
+    <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Riconosci testo (OCR)</string>
     <string name="ocr_working">Riconoscimento del testo…</string>
     <string name="ocr_progress">Riconoscimento del testo: pagina %1$d di %2$d</string>

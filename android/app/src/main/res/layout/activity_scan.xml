@@ -102,6 +102,19 @@
         android:text="@string/scan_ocr"
         android:visibility="gone" />
 
+    <!-- How much the pages are compressed in the PDF, and what it weighs. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/scan_quality"
+        style="@style/Widget.Material3.Button.TextButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:contentDescription="@string/scan_quality"
+        android:tooltipText="@string/scan_quality"
+        android:visibility="gone"
+        app:icon="@drawable/ic_expand_more"
+        app:iconGravity="end" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
