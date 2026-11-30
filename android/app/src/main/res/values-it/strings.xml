@@ -265,9 +265,9 @@
     <string name="scan_quality_high">Qualità alta</string>
     <string name="scan_quality_medium">Qualità media</string>
     <string name="scan_quality_low">Qualità bassa</string>
-    <string name="scan_quality_high_choice">Qualità alta (file più grande)</string>
+    <string name="scan_quality_high_choice">Qualità alta (file grande)</string>
     <string name="scan_quality_medium_choice">Qualità media</string>
-    <string name="scan_quality_low_choice">Qualità bassa (file più piccolo)</string>
+    <string name="scan_quality_low_choice">Qualità bassa (file piccolo)</string>
     <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Riconosci testo (OCR)</string>
     <string name="ocr_working">Riconoscimento del testo…</string>

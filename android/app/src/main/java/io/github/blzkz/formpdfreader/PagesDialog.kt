@@ -20,9 +20,9 @@ import uniffi.form_pdf_reader_ffi.PdfDocument
 
 /**
  * Edit pages: the thumbnails of every page. A tap selects pages; a long
- * press and drag moves one (or the selected ones); the toolbar rotates or
- * deletes the selected pages, and the buttons below extract them to a new
- * PDF or insert the pages of another PDF or of a scan after them.
+ * press and drag moves one (or the selected ones); the toolbar rotates the
+ * selected pages, and the buttons below extract them to a new PDF, insert
+ * the pages of another PDF or of a scan after them, or delete them.
  *
  * Every change is applied at once by [onEdit], which reopens the document
  * and gives it back with [setDocument].
@@ -41,6 +41,7 @@ class PagesDialog(
     private val grid: RecyclerView
     private val info: TextView
     private val extract: View
+    private val delete: View
     private val density = activity.resources.displayMetrics.density
 
     /** The page each position shows (it changes while one is dragged). */
@@ -57,6 +58,15 @@ class PagesDialog(
         info = dialog.findViewById(R.id.pages_info)
         extract = dialog.findViewById(R.id.pages_extract)
         extract.setOnClickListener { selected.toList().takeIf { it.isNotEmpty() }?.let(onExtract) }
+        delete = dialog.findViewById(R.id.pages_delete)
+        delete.setOnClickListener {
+            val sel = selected.toList()
+            when {
+                sel.isEmpty() -> Unit
+                sel.size >= order.size -> android.widget.Toast.makeText(activity, R.string.pages_delete_all, android.widget.Toast.LENGTH_SHORT).show()
+                else -> onEdit(PageEditOp.Delete(sel.map { it.toUInt() }), listOf(sel.min().coerceAtMost(order.size - 1 - sel.size)))
+            }
+        }
         dialog.findViewById<View>(R.id.pages_insert).setOnClickListener { onInsert(insertAt()) }
         dialog.findViewById<View>(R.id.pages_scan).setOnClickListener { onScan(insertAt()) }
         info.text = if (signed) {
@@ -71,11 +81,6 @@ class PagesDialog(
             when (item.itemId) {
                 R.id.pages_rotate_left -> if (sel.isNotEmpty()) onEdit(PageEditOp.Rotate(sel.map { it.toUInt() }, -1), sel)
                 R.id.pages_rotate_right -> if (sel.isNotEmpty()) onEdit(PageEditOp.Rotate(sel.map { it.toUInt() }, 1), sel)
-                R.id.pages_delete -> when {
-                    sel.isEmpty() -> Unit
-                    sel.size >= order.size -> android.widget.Toast.makeText(activity, R.string.pages_delete_all, android.widget.Toast.LENGTH_SHORT).show()
-                    else -> onEdit(PageEditOp.Delete(sel.map { it.toUInt() }), listOf(sel.min().coerceAtMost(order.size - 1 - sel.size)))
-                }
                 R.id.pages_select_all -> {
                     selected.clear()
                     selected.addAll(order.indices)
@@ -149,10 +154,11 @@ class PagesDialog(
 
     private fun updateMenu() {
         val any = selected.isNotEmpty()
-        for (id in intArrayOf(R.id.pages_rotate_left, R.id.pages_rotate_right, R.id.pages_delete)) {
+        for (id in intArrayOf(R.id.pages_rotate_left, R.id.pages_rotate_right)) {
             toolbar.menu.findItem(id)?.isEnabled = any
         }
         extract.isEnabled = any
+        delete.isEnabled = any
         toolbar.subtitle = if (any) activity.getString(R.string.pages_selected, selected.size) else null
     }
 

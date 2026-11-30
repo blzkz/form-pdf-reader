@@ -223,7 +223,7 @@
     <string name="pages_insert">Insérer un PDF…</string>
     <string name="pages_scan">Insérer des pages numérisées…</string>
     <string name="pages_extract_short">Extraire</string>
-    <string name="pages_insert_short">Insérer un PDF</string>
+    <string name="pages_insert_short">Insérer PDF</string>
     <string name="pages_scan_short">Numériser</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="close">Fermer</string>
@@ -265,9 +265,9 @@
     <string name="scan_quality_high">Qualité élevée</string>
     <string name="scan_quality_medium">Qualité moyenne</string>
     <string name="scan_quality_low">Qualité basse</string>
-    <string name="scan_quality_high_choice">Qualité élevée (fichier plus lourd)</string>
+    <string name="scan_quality_high_choice">Qualité élevée (plus lourd)</string>
     <string name="scan_quality_medium_choice">Qualité moyenne</string>
-    <string name="scan_quality_low_choice">Qualité basse (fichier plus léger)</string>
+    <string name="scan_quality_low_choice">Qualité basse (plus léger)</string>
     <string name="scan_quality_size">%1$s · ≈ %2$s</string>
     <string name="ocr_action">Reconnaître le texte (OCR)</string>
     <string name="ocr_working">Reconnaissance du texte…</string>

@@ -33,7 +33,7 @@
         android:clipToPadding="false"
         android:padding="8dp" />
 
-    <!-- What makes another PDF: extract the selected pages, or bring pages in. -->
+    <!-- Extract the selected pages to another PDF, bring pages in, or delete the selected ones. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -65,5 +65,11 @@
             android:text="@string/pages_scan_short"
             android:tooltipText="@string/pages_scan"
             app:icon="@drawable/ic_scan" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pages_delete"
+            style="@style/Widget.FormPdfReader.BarButton"
+            android:text="@string/pages_delete"
+            app:icon="@drawable/ic_delete" />
     </LinearLayout>
 </LinearLayout>
