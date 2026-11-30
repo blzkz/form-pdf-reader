@@ -263,13 +263,16 @@
     <string name="scan_error">Could not scan: %1$s</string>
     <string name="scan_ocr">Read the text (OCR)</string>
     <string name="scan_quality">Quality and size of the PDF</string>
+    <string name="scan_quality_original">Original quality</string>
     <string name="scan_quality_high">High quality</string>
     <string name="scan_quality_medium">Medium quality</string>
     <string name="scan_quality_low">Low quality</string>
-    <string name="scan_quality_high_choice">High quality (largest file)</string>
+    <string name="scan_quality_original_choice">Original quality (whole photo)</string>
+    <string name="scan_quality_high_choice">High quality</string>
     <string name="scan_quality_medium_choice">Medium quality</string>
     <string name="scan_quality_low_choice">Low quality (smallest file)</string>
     <string name="scan_quality_size">%1$s · ≈ %2$s</string>
+    <string name="scan_quality_original_failed">Not enough memory for the original quality: high quality is used.</string>
     <string name="ocr_action">Recognise text (OCR)</string>
     <string name="ocr_working">Reading the text…</string>
     <string name="ocr_progress">Reading the text: page %1$d of %2$d</string>

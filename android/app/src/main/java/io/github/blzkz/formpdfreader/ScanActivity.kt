@@ -53,8 +53,8 @@ import uniffi.form_pdf_reader_ffi.scanPdf
  * page the sheet is found in the photo (its corners can be moved), the
  * perspective straightened and a filter applied (colour, grey, or black
  * and white like a photocopy). The pages can go in the PDF smaller and
- * more compressed, for a file that weighs less. The result is a PDF in the
- * cache, returned in [EXTRA_PATH].
+ * more compressed, for a file that weighs less, or with all the pixels of
+ * the photo. The result is a PDF in the cache, returned in [EXTRA_PATH].
  *
  * Everything happens on the device, with the app's own code.
  */
@@ -67,31 +67,41 @@ class ScanActivity : AppCompatActivity() {
         var output: File? = null
         var width = 0
         var height = 0
-        /** [output] smaller and more compressed, as it goes in the PDF with [reducedFor]. */
-        var reduced: File? = null
-        var reducedFor: Quality? = null
+        /** The quarter turns the model gave the sheet to stand it upright. */
+        var turns = 0
+        /** The page as it goes in the PDF with [variantFor], when that is not [output]. */
+        var variant: File? = null
+        var variantFor: Quality? = null
 
         /** The page as it goes in the PDF with [q], if it is ready. */
-        fun inPdf(q: Quality): File? = if (q == Quality.HIGH) output else reduced?.takeIf { reducedFor == q }
+        fun inPdf(q: Quality): File? = if (q == Quality.HIGH) output else variant?.takeIf { variantFor == q }
+
+        /** What the page is made from, as it is now. */
+        fun source() = Source(photo, quarter, corners.copyOf(), turns, filter)
 
         fun dropOutput() {
             output?.delete()
             output = null
-            dropReduced()
+            dropVariant()
         }
 
-        fun dropReduced() {
-            reduced?.delete()
-            reduced = null
-            reducedFor = null
+        fun dropVariant() {
+            variant?.delete()
+            variant = null
+            variantFor = null
         }
     }
 
+    /** A photo and how its sheet was cropped, turned and filtered. */
+    private class Source(val photo: File, val quarter: Int, val corners: FloatArray, val turns: Int, val filter: ScanFilter)
+
     /**
      * How the pages go in the PDF: their longest side in pixels and the
-     * quality of the JPEG. The first is the page as it was scanned.
+     * quality of the JPEG. [HIGH] is the page as it is worked with on the
+     * screen; [ORIGINAL] is made again from the photo, with all its pixels.
      */
     private enum class Quality(val side: Int, val jpeg: Int, val title: Int, val choice: Int) {
+        ORIGINAL(ORIGINAL_SIDE, 90, R.string.scan_quality_original, R.string.scan_quality_original_choice),
         HIGH(OUT_SIDE.toInt(), JPEG_QUALITY, R.string.scan_quality_high, R.string.scan_quality_high_choice),
         MEDIUM(1600, 70, R.string.scan_quality_medium, R.string.scan_quality_medium_choice),
         LOW(1240, 55, R.string.scan_quality_low, R.string.scan_quality_low_choice),
@@ -123,7 +133,7 @@ class ScanActivity : AppCompatActivity() {
     private var replacing = -1
     private var busy = false
 
-    private var quality = Quality.HIGH
+    private var quality = Quality.MEDIUM
     /** What the pages weigh in the PDF with [quality], or -1 while it is worked out. */
     private var pdfSize = -1L
     private var sizeRun = 0
@@ -164,7 +174,7 @@ class ScanActivity : AppCompatActivity() {
         ocr.isChecked = Prefs.scanOcr(this)
         ocr.setOnCheckedChangeListener { _, on -> Prefs.setScanOcr(this, on) }
         qualityButton = findViewById(R.id.scan_quality)
-        quality = runCatching { Quality.valueOf(Prefs.scanQuality(this)) }.getOrDefault(Quality.HIGH)
+        quality = runCatching { Quality.valueOf(Prefs.scanQuality(this)) }.getOrDefault(Quality.MEDIUM)
         qualityButton.setOnClickListener { chooseQuality() }
         crop = CropView(this)
         area.addView(crop, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -249,20 +259,25 @@ class ScanActivity : AppCompatActivity() {
         return f
     }
 
-    /** The photo of [p] upright (EXIF and the turns given) and at most [maxSide] pixels. */
-    private fun loadPhoto(p: Page, maxSide: Int): Bitmap {
+    /**
+     * [photo] upright (EXIF and the [quarter] turns given) and at most
+     * [maxSide] pixels. [frugal]: a photo much larger than that is read at
+     * half its size (whole, a 50 MP photo may not fit in memory).
+     */
+    private fun loadPhoto(photo: File, quarter: Int, maxSide: Int, frugal: Boolean = false): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(p.photo.absolutePath, bounds)
+        BitmapFactory.decodeFile(photo.absolutePath, bounds)
+        val longest = max(bounds.outWidth, bounds.outHeight)
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-        val b = requireNotNull(BitmapFactory.decodeFile(p.photo.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })) { p.photo.name }
-        val exif = when (ExifInterface(p.photo.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+        while (if (frugal) longest / sample > maxSide * 3 / 2 else longest / (sample * 2) >= maxSide) sample *= 2
+        val b = requireNotNull(BitmapFactory.decodeFile(photo.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })) { photo.name }
+        val exif = when (ExifInterface(photo.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90
             ExifInterface.ORIENTATION_ROTATE_180 -> 180
             ExifInterface.ORIENTATION_ROTATE_270 -> 270
             else -> 0
         }
-        val deg = (exif + 90 * p.quarter) % 360
+        val deg = (exif + 90 * quarter) % 360
         val scale = min(1f, maxSide.toFloat() / max(b.width, b.height))
         if (deg == 0 && scale == 1f) return b
         val m = Matrix().apply {
@@ -290,7 +305,7 @@ class ScanActivity : AppCompatActivity() {
         working(true)
         // The sheet, found in a small grey copy of the photo.
         Io.run({
-            val small = loadPhoto(page, DETECT_SIDE)
+            val small = loadPhoto(page.photo, page.quarter, DETECT_SIDE)
             val px = IntArray(small.width * small.height)
             small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
             val gray = ByteArray(px.size) { i ->
@@ -339,7 +354,7 @@ class ScanActivity : AppCompatActivity() {
         val p = pages[index]
         if (cropping) {
             working(true)
-            Io.run({ loadPhoto(p, PHOTO_SIDE) }) { r ->
+            Io.run({ loadPhoto(p.photo, p.quarter, PHOTO_SIDE) }) { r ->
                 working(false)
                 r.onSuccess {
                     crop.bitmap = it
@@ -353,9 +368,12 @@ class ScanActivity : AppCompatActivity() {
         updateUi()
     }
 
-    /** The page as it goes in the PDF (as it was scanned, until the smaller copy is ready). */
+    /**
+     * The page as it goes in the PDF: as it was scanned until the smaller
+     * copy is ready, and also for the original (too large for the screen).
+     */
     private fun showResult(p: Page) {
-        (p.inPdf(quality) ?: p.output)?.let { preview.setImageBitmap(BitmapFactory.decodeFile(it.absolutePath)) }
+        (p.inPdf(quality).takeIf { quality != Quality.ORIGINAL } ?: p.output)?.let { preview.setImageBitmap(BitmapFactory.decodeFile(it.absolutePath)) }
     }
 
     /** Straightens the sheet of the current page and applies its filter. */
@@ -365,9 +383,14 @@ class ScanActivity : AppCompatActivity() {
         val photo = crop.bitmap ?: return
         working(true)
         val auto = !p.manual
-        Io.run({ straighten(photo, p.corners).let { if (auto) upright(applicationContext, it) else it } }) { r ->
-            r.onSuccess {
-                straight = it
+        Io.run({
+            val sheet = straighten(photo, p.corners)
+            val turns = if (auto) uprightTurns(applicationContext, sheet) else 0
+            Pair(turned(sheet, turns), turns)
+        }) { r ->
+            r.onSuccess { (sheet, turns) ->
+                straight = sheet
+                p.turns = turns
                 cropping = false
                 applyFilter(p)
             }.onFailure { e ->
@@ -453,25 +476,37 @@ class ScanActivity : AppCompatActivity() {
         val q = quality
         pdfSize = -1L
         updateQuality()
-        val jobs = pages.mapNotNull { p -> p.output?.let { Triple(p, it, p.inPdf(q)) } }
+        class Job(val page: Page, val out: File, val ready: File?, val source: Source)
+        val jobs = pages.mapNotNull { p -> p.output?.let { Job(p, it, p.inPdf(q), p.source()) } }
         if (jobs.isEmpty()) return
         // A page that changes meanwhile has no file to read: it is made again by the next run.
-        Io.run({ jobs.map { (_, out, ready) -> ready ?: runCatching { reduce(out, q) }.getOrNull() } }) { r ->
+        Io.run({ jobs.map { j -> j.ready ?: runCatching { make(j.out, j.source, q) }.getOrNull() } }) { r ->
             val files = r.getOrNull() ?: return@run
+            var failed = false
             for ((i, job) in jobs.withIndex()) {
-                val (p, out, ready) = job
-                val f = files[i] ?: continue
-                if (f === ready || f === out) continue
-                // A smaller copy made now: for its page, unless that changed meanwhile.
-                if (p.output === out && quality == q && p.inPdf(q) == null) {
-                    p.dropReduced()
-                    p.reduced = f
-                    p.reducedFor = q
+                val p = job.page
+                val f = files[i]
+                if (f == null) {
+                    failed = failed || p.output === job.out
+                    continue
+                }
+                if (f === job.ready || f === job.out) continue
+                // A copy made now: for its page, unless that changed meanwhile.
+                if (p.output === job.out && quality == q && p.inPdf(q) == null) {
+                    p.dropVariant()
+                    p.variant = f
+                    p.variantFor = q
                 } else {
                     f.delete()
                 }
             }
             if (run != sizeRun) return@run
+            // The whole photo did not fit in this device's memory: the page as it was scanned, then.
+            if (failed && q == Quality.ORIGINAL) {
+                quality = Quality.HIGH
+                Toast.makeText(this, R.string.scan_quality_original_failed, Toast.LENGTH_LONG).show()
+                return@run refreshSize()
+            }
             val done = pages.filter { it.output != null }
             pdfSize = if (done.all { it.inPdf(q) != null }) done.sumOf { it.inPdf(q)!!.length() } else -1L
             updateQuality()
@@ -482,6 +517,33 @@ class ScanActivity : AppCompatActivity() {
     private fun updateQuality() {
         val name = getString(quality.title)
         qualityButton.text = if (pdfSize > 0) getString(R.string.scan_quality_size, name, Formatter.formatShortFileSize(this, pdfSize)) else name
+    }
+
+    /** The page (the JPEG [page], made from [source]) as it goes in the PDF with [q]. */
+    private fun make(page: File, source: Source, q: Quality): File = if (q == Quality.ORIGINAL) original(source) else reduce(page, q)
+
+    /**
+     * The page made again from its photo with all the pixels this has: the
+     * same crop, turns and filter as the page on the screen.
+     */
+    private fun original(s: Source): File {
+        val q = Quality.ORIGINAL
+        val photo = loadPhoto(s.photo, s.quarter, q.side, frugal = true)
+        val sheet = straighten(photo, s.corners, q.side.toFloat())
+        photo.recycle()
+        val page = turned(sheet, s.turns)
+        if (page !== sheet) sheet.recycle()
+        val w = page.width
+        val h = page.height
+        val rgba = ByteBuffer.allocate(w * h * 4).also { page.copyPixelsToBuffer(it) }.array()
+        page.recycle()
+        val px = scanFilter(rgba, w.toUInt(), h.toUInt(), s.filter)
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.copyPixelsFromBuffer(ByteBuffer.wrap(px))
+        val f = File(dir, "original-${System.nanoTime()}.jpg")
+        f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, q.jpeg, it) }
+        out.recycle()
+        return f
     }
 
     /** [page] (a JPEG) as it goes in the PDF with [q]: itself, or a smaller copy. */
@@ -501,12 +563,13 @@ class ScanActivity : AppCompatActivity() {
 
     private fun finishPdf() {
         val q = quality
-        val done = pages.mapNotNull { p -> p.output?.let { Pair(it, p.inPdf(q)) } }
+        val done = pages.mapNotNull { p -> p.output?.let { Triple(it, p.inPdf(q), p.source()) } }
         if (done.isEmpty()) return
         working(true)
         Io.run({
-            done.map { (out, ready) ->
-                val f = ready ?: reduce(out, q)
+            done.map { (out, ready, source) ->
+                // The original that cannot be made (no memory for the whole photo): the page as it was scanned.
+                val f = ready ?: if (q == Quality.ORIGINAL) runCatching { original(source) }.getOrDefault(out) else reduce(out, q)
                 val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(f.absolutePath, size)
                 ScanPage(f.readBytes(), size.outWidth.toUInt(), size.outHeight.toUInt())
@@ -620,6 +683,7 @@ class ScanActivity : AppCompatActivity() {
         out.putFloatArray(STATE_CORNERS, pages.flatMap { it.corners.asList() }.toFloatArray())
         out.putIntArray(STATE_TURNS, pages.map { it.quarter }.toIntArray())
         out.putBooleanArray(STATE_MANUAL, pages.map { it.manual }.toBooleanArray())
+        out.putIntArray(STATE_UPRIGHT, pages.map { it.turns }.toIntArray())
         out.putStringArray(STATE_OUTPUTS, pages.map { it.output?.absolutePath.orEmpty() }.toTypedArray())
         out.putIntArray(STATE_SIZES, pages.flatMap { listOf(it.width, it.height) }.toIntArray())
         out.putStringArray(STATE_FILTERS, pages.map { it.filter.name }.toTypedArray())
@@ -636,9 +700,11 @@ class ScanActivity : AppCompatActivity() {
         val sizes = s.getIntArray(STATE_SIZES) ?: IntArray(0)
         val filterNames = s.getStringArray(STATE_FILTERS).orEmpty()
         val manual = s.getBooleanArray(STATE_MANUAL) ?: BooleanArray(0)
+        val upright = s.getIntArray(STATE_UPRIGHT) ?: IntArray(0)
         for (i in photos.indices) {
             val p = Page(File(photos[i]), corners.copyOfRange(8 * i, 8 * i + 8), turns.getOrElse(i) { 0 }, runCatching { ScanFilter.valueOf(filterNames[i]) }.getOrDefault(ScanFilter.COLOR))
             p.manual = manual.getOrElse(i) { false }
+            p.turns = upright.getOrElse(i) { 0 }
             outputs.getOrNull(i)?.takeIf { it.isNotEmpty() && File(it).exists() }?.let {
                 p.output = File(it)
                 p.width = sizes.getOrElse(2 * i) { 0 }
@@ -672,12 +738,15 @@ class ScanActivity : AppCompatActivity() {
         private const val DETECT_SIDE = 400
         private const val PHOTO_SIDE = 2400
         private const val OUT_SIDE = 2200f
+        /** The longest side of a page with the original quality: a 12 MP photo, whole. */
+        private const val ORIGINAL_SIDE = 4096
         private const val JPEG_QUALITY = 85
 
         private const val STATE_PHOTOS = "photos"
         private const val STATE_CORNERS = "corners"
         private const val STATE_TURNS = "turns"
         private const val STATE_MANUAL = "manual"
+        private const val STATE_UPRIGHT = "upright"
         private const val STATE_OUTPUTS = "outputs"
         private const val STATE_SIZES = "sizes"
         private const val STATE_FILTERS = "filters"
@@ -699,29 +768,34 @@ class ScanActivity : AppCompatActivity() {
                 }.onFailure { android.util.Log.w("ScanActivity", "orientation model", it) }.getOrNull().also { orientation = it }
             }
 
-        /** [page] turned upright if the model is sure of how it is turned. */
-        fun upright(c: Context, page: Bitmap): Bitmap {
-            val model = orientationModel(c) ?: return page
+        /** The quarter turns that stand [page] upright, if the model is sure of how it is turned (0 if not). */
+        fun uprightTurns(c: Context, page: Bitmap): Int {
+            val model = orientationModel(c) ?: return 0
             val s = min(1f, 600f / max(page.width, page.height))
             val small = Bitmap.createScaledBitmap(page, max(1, (page.width * s).roundToInt()), max(1, (page.height * s).roundToInt()), true)
             val rgba = ByteBuffer.allocate(small.width * small.height * 4).also { small.copyPixelsToBuffer(it) }.array()
-            val u = runCatching { model.upright(rgba, small.width.toUInt(), small.height.toUInt()) }.getOrNull() ?: return page
-            if (u.turns.toInt() == 0 || u.confidence < UPRIGHT_CONFIDENCE) return page
-            val m = Matrix().apply { postRotate(90f * u.turns.toInt()) }
+            val u = runCatching { model.upright(rgba, small.width.toUInt(), small.height.toUInt()) }.getOrNull() ?: return 0
+            return if (u.confidence < UPRIGHT_CONFIDENCE) 0 else u.turns.toInt()
+        }
+
+        /** [page] turned [turns] quarters to the right. */
+        fun turned(page: Bitmap, turns: Int): Bitmap {
+            if (turns % 4 == 0) return page
+            val m = Matrix().apply { postRotate(90f * turns) }
             return Bitmap.createBitmap(page, 0, 0, page.width, page.height, m, true)
         }
 
         fun intent(c: Context, gallery: Boolean = false): Intent = Intent(c, ScanActivity::class.java).putExtra(EXTRA_GALLERY, gallery)
 
-        /** The sheet in [photo] (corners in fractions) as an upright rectangle. */
-        fun straighten(photo: Bitmap, corners: FloatArray): Bitmap {
+        /** The sheet in [photo] (corners in fractions) as an upright rectangle of at most [side] pixels. */
+        fun straighten(photo: Bitmap, corners: FloatArray, side: Float = OUT_SIDE): Bitmap {
             val w = photo.width
             val h = photo.height
             val src = FloatArray(8) { i -> if (i % 2 == 0) corners[i] * w else corners[i] * h }
             fun dist(a: Int, b: Int) = hypot(src[2 * a] - src[2 * b], src[2 * a + 1] - src[2 * b + 1])
             var ow = max(dist(0, 1), dist(3, 2))
             var oh = max(dist(0, 3), dist(1, 2))
-            val s = min(1f, OUT_SIDE / max(ow, oh))
+            val s = min(1f, side / max(ow, oh))
             ow = max(1f, ow * s)
             oh = max(1f, oh * s)
             val dst = floatArrayOf(0f, 0f, ow, 0f, ow, oh, 0f, oh)

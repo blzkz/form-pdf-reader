@@ -44,7 +44,7 @@ object Prefs {
     }
 
     /** How much scanned pages are reduced in the PDF (the name of a ScanActivity quality). */
-    fun scanQuality(c: Context): String = prefs(c).getString(SCAN_QUALITY, null) ?: "HIGH"
+    fun scanQuality(c: Context): String = prefs(c).getString(SCAN_QUALITY, null) ?: "MEDIUM"
 
     fun setScanQuality(c: Context, name: String) {
         prefs(c).edit().putString(SCAN_QUALITY, name).apply()

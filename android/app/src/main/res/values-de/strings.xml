@@ -262,13 +262,16 @@
     <string name="scan_error">Scannen fehlgeschlagen: %1$s</string>
     <string name="scan_ocr">Text erkennen (OCR)</string>
     <string name="scan_quality">Qualität und Größe der PDF</string>
+    <string name="scan_quality_original">Originalqualität</string>
     <string name="scan_quality_high">Hohe Qualität</string>
     <string name="scan_quality_medium">Mittlere Qualität</string>
     <string name="scan_quality_low">Niedrige Qualität</string>
-    <string name="scan_quality_high_choice">Hohe Qualität (größer)</string>
+    <string name="scan_quality_original_choice">Originalqualität (ganzes Foto)</string>
+    <string name="scan_quality_high_choice">Hohe Qualität</string>
     <string name="scan_quality_medium_choice">Mittlere Qualität</string>
     <string name="scan_quality_low_choice">Niedrige Qualität (kleiner)</string>
     <string name="scan_quality_size">%1$s · ≈ %2$s</string>
+    <string name="scan_quality_original_failed">Zu wenig Speicher für die Originalqualität: Es wird die hohe Qualität verwendet.</string>
     <string name="ocr_action">Text erkennen (OCR)</string>
     <string name="ocr_working">Text wird erkannt…</string>
     <string name="ocr_progress">Text wird erkannt: Seite %1$d von %2$d</string>
