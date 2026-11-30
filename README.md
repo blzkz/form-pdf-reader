@@ -160,13 +160,14 @@ made-up data and the public US Form I-9.
   page the app finds the sheet (its corners can be moved), straightens the
   perspective, turns it upright with a small model (PaddleOCR's document
   orientation model) and applies a filter: colour, grey, or black and white
-  like a photocopy (also with shadows). A quality option (original, high,
-  medium or low; medium unless another is chosen) makes the pages smaller
-  and more compressed, or keeps all the pixels of the photo, and shows what
-  the PDF will weigh, for forms that limit the size of the files uploaded.
-  The scan opens as a new document; "Insert scanned pages…" adds pages to
-  an open one. Everything runs on the
-  device with the app's own code, without Google services.
+  like a photocopy (also with shadows), which goes in the PDF without loss
+  and weighs several times less than the others. A quality option
+  (original, high, medium or low; medium unless another is chosen) makes
+  the pages smaller and more compressed, or keeps all the pixels of the
+  photo, and shows what the PDF will weigh, for forms that limit the size
+  of the files uploaded. The scan opens as a new document; "Insert scanned
+  pages…" adds pages to an open one. Everything runs on the device with the
+  app's own code, without Google services.
 - **Text recognition (OCR, Android):** scans get an invisible text layer
   with the text read from the image (PaddleOCR's text detection and Latin
   recognition models, for Spanish, English, French, Italian, Portuguese,

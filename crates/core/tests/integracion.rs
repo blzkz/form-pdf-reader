@@ -408,7 +408,7 @@ fn paginas() {
 fn escaneo() {
     use form_pdf_reader::scan::{ScanImage, images_to_pdf};
     let jpeg = std::fs::read("tests/fixtures/escaneo.jpg").unwrap();
-    let pages = [ScanImage { jpeg: jpeg.clone(), width: 120, height: 160 }, ScanImage { jpeg, width: 120, height: 160 }];
+    let pages = [ScanImage { data: jpeg.clone(), width: 120, height: 160, gray: false }, ScanImage { data: jpeg, width: 120, height: 160, gray: false }];
     let pdf = images_to_pdf(&pages).unwrap();
     let out = tmp("escaneo.pdf");
     std::fs::write(&out, &pdf).unwrap();
@@ -419,7 +419,31 @@ fn escaneo() {
     let px = doc.render(0, 120, 160).unwrap();
     // La banda oscura de arriba de la foto.
     assert!(px[(25 * 120 + 60) * 4] < 80, "la foto debe verse");
-    assert!(images_to_pdf(&[ScanImage { jpeg: b"no es jpeg".to_vec(), width: 10, height: 10 }]).is_err());
+    assert!(images_to_pdf(&[ScanImage { data: b"no es jpeg".to_vec(), width: 10, height: 10, gray: false }]).is_err());
+}
+
+/// Una página en blanco y negro va al PDF sin pérdida, como imagen en
+/// gris comprimida: ocupa poco y se ve píxel a píxel como era.
+fn escaneo_sin_perdida() {
+    use form_pdf_reader::scan::{ScanImage, images_to_pdf};
+    let (w, h) = (600usize, 800usize);
+    // Renglones de «letras»: trazos negros sobre blanco.
+    let ink = |x: usize, y: usize| y % 40 < 14 && !(x / 7 + y / 40).is_multiple_of(3) && x > 40 && x < w - 40;
+    let gray: Vec<u8> = (0..w * h).map(|i| if ink(i % w, i / w) { 0 } else { 255 }).collect();
+    let pdf = images_to_pdf(&[ScanImage { data: gray.clone(), width: w as u32, height: h as u32, gray: true }]).unwrap();
+    let out = tmp("escaneo-bn.pdf");
+    std::fs::write(&out, &pdf).unwrap();
+    assert!(pdf.len() < w * h / 20, "{} bytes", pdf.len());
+    assert!(!pdf.windows(10).any(|s| s == b"/DCTDecode"), "no debe ir en JPEG");
+    let doc = Document::open(&out).unwrap();
+    let (pw, ph) = doc.page_size(0);
+    assert!((pw - 595.28).abs() < 0.1 && (ph - 595.28 * 800.0 / 600.0).abs() < 0.1, "{pw}x{ph}");
+    let px = doc.render(0, w as i32, h as i32).unwrap();
+    // Al dibujarla solo cambian los bordes de los trazos, que se suavizan.
+    let wrong = (0..w * h).filter(|&i| (px[i * 4] as i32 - gray[i] as i32).abs() > 40).count();
+    assert!(wrong < w * h / 20, "{wrong} píxeles distintos");
+    // Los píxeles tienen que ser los de su tamaño.
+    assert!(images_to_pdf(&[ScanImage { data: gray, width: w as u32, height: h as u32 + 1, gray: true }]).is_err());
 }
 
 /// El modelo de orientación (scripts/descargar-modelos.sh): una página
@@ -464,7 +488,7 @@ fn reconocer_texto() {
     };
     let ocr = Ocr::load(&det, &rec, &String::from_utf8(dict).unwrap()).unwrap();
     let jpeg = std::fs::read("tests/fixtures/ocr.jpg").unwrap();
-    let pdf = images_to_pdf(&[ScanImage { jpeg, width: 1240, height: 900 }]).unwrap();
+    let pdf = images_to_pdf(&[ScanImage { data: jpeg, width: 1240, height: 900, gray: false }]).unwrap();
     let mut pages = Vec::new();
     let (with_text, lines) = add_text_layer(&pdf, None, &ocr, false, |d, t| pages.push((d, t))).unwrap();
     assert!(lines >= 5, "{lines} líneas");
@@ -1129,6 +1153,7 @@ fn pdfium_completo() {
     anotaciones();
     paginas();
     escaneo();
+    escaneo_sin_perdida();
     #[cfg(feature = "orientation")]
     orientacion_del_escaneo();
     #[cfg(feature = "ocr")]
