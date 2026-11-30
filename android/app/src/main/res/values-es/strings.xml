@@ -189,7 +189,7 @@
     <string name="dsig_locked">Documento bloqueado por una firma digital: no se puede modificar ni volver a firmar.</string>
     <string name="dsig_locked_save">Este documento está bloqueado por una firma digital: no se puede modificar ni guardar. Puedes compartirlo o imprimirlo.</string>
     <string name="annotate">Anotar</string>
-    <string name="organize_pages">Organizar páginas</string>
+    <string name="edit_pages">Editar páginas</string>
     <string name="annot_select">Seleccionar</string>
     <string name="annot_highlight">Resaltar</string>
     <string name="annot_underline">Subrayar</string>
@@ -222,6 +222,9 @@
     <string name="pages_extract">Extraer páginas…</string>
     <string name="pages_insert">Insertar PDF…</string>
     <string name="pages_scan">Insertar páginas escaneadas…</string>
+    <string name="pages_extract_short">Extraer</string>
+    <string name="pages_insert_short">Insertar PDF</string>
+    <string name="pages_scan_short">Escanear</string>
     <string name="select_all">Elegir todas</string>
     <string name="close">Cerrar</string>
     <string name="pages_selected">%1$d elegidas</string>

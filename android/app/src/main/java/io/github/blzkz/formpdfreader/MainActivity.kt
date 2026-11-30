@@ -891,7 +891,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Tablets: as many action icons as fit beside the centred tools; the rest
-     * go to the overflow menu (in portrait, Open and Attachments). Otherwise
+     * go to the overflow menu (in portrait, the last ones). Otherwise
      * the toolbar would push the tools aside and the zoom would leave the
      * middle of the screen.
      */
@@ -901,7 +901,7 @@ class MainActivity : AppCompatActivity() {
         // Room on the right half, minus the overflow button (48 dp each).
         val room = resources.configuration.screenWidthDp / 2f - toolsDp / 2f - 16f
         val slots = (room / 48f).toInt() - 1
-        for ((i, id) in intArrayOf(R.id.action_search, R.id.action_save, R.id.action_sign, R.id.action_share, R.id.action_attachments, R.id.action_open).withIndex()) {
+        for ((i, id) in intArrayOf(R.id.action_search, R.id.action_save, R.id.action_sign, R.id.action_pages, R.id.action_share, R.id.action_attachments, R.id.action_open).withIndex()) {
             menu.findItem(id)?.setShowAsAction(
                 if (i < slots) MenuItem.SHOW_AS_ACTION_ALWAYS else MenuItem.SHOW_AS_ACTION_NEVER,
             )

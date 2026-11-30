@@ -149,7 +149,8 @@ made-up data and the public US Form I-9.
   desktop) or a long press on it (on Android, next to Copy) changes its
   colour or removes it. They are saved as standard PDF annotations, which
   Adobe Reader and other viewers show. Not on XFA forms.
-- **Organise pages** (☰ > Organise pages… on the desktop, ⋮ on Android):
+- **Edit pages** (the toolbar's grid button on the desktop and on tablets,
+  ⋮ > Edit pages on phones):
   thumbnails of every page to select several (Ctrl/Shift on the desktop),
   drag to put them in another order, rotate, delete or extract to a new PDF;
   and insert the pages of another PDF (or, on Android, of a scan). Not on
@@ -392,7 +393,7 @@ bridge between Kotlin and Rust is generated with
 - share the document (with the data filled in) to WhatsApp, Telegram, e-mail
   or any other app, from the viewer or from the recent documents;
 - follow the device's light or dark theme (or a fixed one, in Settings);
-- annotate, organise the pages and scan documents (see Features);
+- annotate, edit the pages and scan documents (see Features);
 - on phones, go back to the first page with a button that appears once past
   it, and tap the page number shown while scrolling to go to another page.
 

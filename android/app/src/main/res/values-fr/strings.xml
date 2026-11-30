@@ -189,7 +189,7 @@
     <string name="dsig_locked">Document verrouillé par une signature numérique : il ne peut être ni modifié ni signé à nouveau.</string>
     <string name="dsig_locked_save">Ce document est verrouillé par une signature numérique : il ne peut être ni modifié ni enregistré. Vous pouvez le partager ou l’imprimer.</string>
     <string name="annotate">Annoter</string>
-    <string name="organize_pages">Organiser les pages</string>
+    <string name="edit_pages">Modifier les pages</string>
     <string name="annot_select">Sélectionner</string>
     <string name="annot_highlight">Surligner</string>
     <string name="annot_underline">Souligner</string>
@@ -222,6 +222,9 @@
     <string name="pages_extract">Extraire des pages…</string>
     <string name="pages_insert">Insérer un PDF…</string>
     <string name="pages_scan">Insérer des pages numérisées…</string>
+    <string name="pages_extract_short">Extraire</string>
+    <string name="pages_insert_short">Insérer un PDF</string>
+    <string name="pages_scan_short">Numériser</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="close">Fermer</string>
     <string name="pages_selected">%1$d sélectionnées</string>

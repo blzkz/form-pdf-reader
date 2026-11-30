@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Organise pages: thumbnails to select, rotate, delete, extract, move and insert. -->
+<!-- Edit pages: thumbnails to select, rotate, delete, extract, move and insert. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -14,7 +14,7 @@
         android:layout_height="?attr/actionBarSize"
         app:navigationContentDescription="@string/close"
         app:navigationIcon="@drawable/ic_close"
-        app:title="@string/organize_pages" />
+        app:title="@string/edit_pages" />
 
     <TextView
         android:id="@+id/pages_info"
@@ -32,4 +32,38 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:padding="8dp" />
+
+    <!-- What makes another PDF: extract the selected pages, or bring pages in. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainer"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pages_extract"
+            style="@style/Widget.FormPdfReader.BarButton"
+            android:contentDescription="@string/pages_extract"
+            android:text="@string/pages_extract_short"
+            android:tooltipText="@string/pages_extract"
+            app:icon="@drawable/ic_extract" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pages_insert"
+            style="@style/Widget.FormPdfReader.BarButton"
+            android:contentDescription="@string/pages_insert"
+            android:text="@string/pages_insert_short"
+            android:tooltipText="@string/pages_insert"
+            app:icon="@drawable/ic_file_add" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pages_scan"
+            style="@style/Widget.FormPdfReader.BarButton"
+            android:contentDescription="@string/pages_scan"
+            android:text="@string/pages_scan_short"
+            android:tooltipText="@string/pages_scan"
+            app:icon="@drawable/ic_scan" />
+    </LinearLayout>
 </LinearLayout>
