@@ -1,0 +1,6 @@
+# Windows (MSVC): the C runtime inside the .exe. Without this the app needs
+# VCRUNTIME140.dll, which Windows does not ship (it comes with the Visual
+# C++ Redistributable that some other programs install), and on a PC
+# without it the app does not even start.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
