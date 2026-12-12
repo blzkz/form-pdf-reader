@@ -42,6 +42,16 @@ orientation = ["dep:tract-onnx"]
 # Reconocer el texto de las páginas escaneadas (OCR; la app de Android).
 ocr = ["dep:tract-onnx"]
 
+# Los ejemplos de los modelos, solo con su función (si no, `cargo test` sin
+# el puente de Android no compila).
+[[example]]
+name = "ocr"
+required-features = ["ocr"]
+
+[[example]]
+name = "orientacion"
+required-features = ["orientation"]
+
 [dev-dependencies]
 env_logger.workspace = true
 png.workspace = true
