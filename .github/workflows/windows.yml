@@ -31,6 +31,14 @@ jobs:
         run: PDFIUM_PLATFORM=win-x64 scripts/descargar-pdfium.sh
       - name: Build
         run: cargo build --release --locked
+      # The C runtime goes inside the .exe (.cargo/config.toml): a PC without
+      # the Visual C++ Redistributable could not start the app otherwise.
+      - name: No Visual C++ runtime DLL
+        run: |
+          if grep -qai 'vcruntime140' target/release/form-pdf-reader.exe; then
+            echo "form-pdf-reader.exe needs VCRUNTIME140.dll" >&2
+            exit 1
+          fi
       # Tests only when run by hand: releases are tested before tagging.
       - name: Test
         if: github.event_name == 'workflow_dispatch'
