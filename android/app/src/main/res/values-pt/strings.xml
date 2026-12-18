@@ -143,7 +143,7 @@
     <string name="dsig_visible">Visível</string>
     <string name="dsig_invisible">Invisível</string>
     <string name="dsig_where">Onde</string>
-    <string name="dsig_where_tap">Tocar na página</string>
+    <string name="dsig_where_tap">Desenhar na página</string>
     <string name="dsig_field">Campo «%1$s»</string>
     <string name="dsig_field_page">Campo «%1$s» (página %2$s)</string>
     <string name="dsig_handwritten">Assinatura manuscrita</string>

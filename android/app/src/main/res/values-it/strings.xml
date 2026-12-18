@@ -143,7 +143,7 @@
     <string name="dsig_visible">Visibile</string>
     <string name="dsig_invisible">Invisibile</string>
     <string name="dsig_where">Dove</string>
-    <string name="dsig_where_tap">Tocca la pagina</string>
+    <string name="dsig_where_tap">Disegnare sulla pagina</string>
     <string name="dsig_field">Campo «%1$s»</string>
     <string name="dsig_field_page">Campo «%1$s» (pagina %2$s)</string>
     <string name="dsig_handwritten">Firma autografa</string>

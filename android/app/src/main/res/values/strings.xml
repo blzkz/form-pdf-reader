@@ -144,7 +144,7 @@
     <string name="dsig_visible">Visible</string>
     <string name="dsig_invisible">Invisible</string>
     <string name="dsig_where">Where</string>
-    <string name="dsig_where_tap">Tap on the page</string>
+    <string name="dsig_where_tap">Draw on the page</string>
     <string name="dsig_field">Field “%1$s”</string>
     <string name="dsig_field_page">Field “%1$s” (page %2$s)</string>
     <string name="dsig_handwritten">Handwritten signature</string>
