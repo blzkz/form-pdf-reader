@@ -57,8 +57,8 @@ impl<'a> MemDoc<'a> {
         unsafe { sys::FPDF_GetPageCount(self.doc).max(0) as usize }
     }
 
-    fn save(&self, incremental: bool) -> Result<Vec<u8>> {
-        save_doc(self.doc, incremental)
+    pub(crate) fn save(&self, incremental: bool) -> Result<Vec<u8>> {
+        save_doc(self.doc, incremental, self._bytes.len())
     }
 }
 
@@ -68,14 +68,52 @@ impl Drop for MemDoc<'_> {
     }
 }
 
-/// Guarda un documento abierto de PDFium en bytes.
-pub(crate) fn save_doc(doc: sys::FPDF_DOCUMENT, incremental: bool) -> Result<Vec<u8>> {
+/// Guarda un documento abierto de PDFium en bytes. `loaded`: cuántos bytes
+/// tenía el PDF que se abrió (lo que la actualización incremental deja
+/// intacto delante).
+pub(crate) fn save_doc(doc: sys::FPDF_DOCUMENT, incremental: bool, loaded: usize) -> Result<Vec<u8>> {
     let mut w = super::document::Writer::new();
     let flags = if incremental { sys::FPDF_INCREMENTAL } else { sys::FPDF_NO_INCREMENTAL };
     if unsafe { sys::FPDF_SaveAsCopy(doc, &mut w.base, flags as sys::FPDF_DWORD) } == 0 {
         bail!("{}", crate::t!("err.serialize"));
     }
-    Ok(w.buf)
+    let mut buf = w.buf;
+    if incremental {
+        fix_xref_stream_type(&mut buf, loaded);
+    }
+    Ok(buf)
+}
+
+/// PDFium, al añadir los cambios a un PDF cuyas referencias cruzadas van en
+/// un stream, a veces escribe ese stream sin `/Type /XRef`, que la norma
+/// exige. Acrobat no lo reconoce como tal y da por inválidas las firmas
+/// digitales que vengan detrás («rango de bytes inesperado»). Se le pone el
+/// tipo a la sección que añadió PDFium (desde `from`; lo anterior no se toca,
+/// que puede estar firmado). Va justo tras `<<` del objeto al que apunta
+/// `startxref`, que no se mueve: nada de lo que lo sigue tiene posición
+/// propia en las tablas.
+pub(crate) fn fix_xref_stream_type(buf: &mut Vec<u8>, from: usize) {
+    let Some(at) = buf.windows(9).rposition(|w| w == b"startxref") else { return };
+    let digits: Vec<u8> = buf[at + 9..].iter().copied().skip_while(u8::is_ascii_whitespace).take_while(u8::is_ascii_digit).collect();
+    let Some(start) = std::str::from_utf8(&digits).ok().and_then(|s| s.parse::<usize>().ok()) else { return };
+    if start < from || start >= at {
+        return;
+    }
+    // «N G obj» y su diccionario, hasta «stream».
+    let head = &buf[start..at];
+    let Some(open) = head.windows(2).position(|w| w == b"<<") else { return };
+    if !head[..open].trim_ascii_end().ends_with(b"obj") {
+        return;
+    }
+    let Some(stream) = head.windows(6).position(|w| w == b"stream") else { return };
+    let dict = &head[open..stream];
+    let has = |k: &[u8]| dict.windows(k.len()).any(|w| w == k);
+    // Solo un stream de referencias cruzadas (lleva /W) sin tipo.
+    if !has(b"/W") || has(b"/Type") {
+        return;
+    }
+    let pos = start + open + 2;
+    buf.splice(pos..pos, b"/Type/XRef".iter().copied());
 }
 
 /// Número de páginas de un PDF (para comprobar uno que se va a insertar:
@@ -154,7 +192,7 @@ pub fn extract_pages(bytes: &[u8], password: Option<&str>, pages: &[usize]) -> R
         }
         let ok = FPDF_ImportPagesByIndex(dest, src.doc, idx.as_ptr(), idx.len() as c_ulong, 0) != 0;
         FPDF_CopyViewerPreferences(dest, src.doc);
-        let out = if ok { save_doc(dest, false) } else { Err(anyhow::anyhow!("PDFium no pudo copiar las páginas")) };
+        let out = if ok { save_doc(dest, false, 0) } else { Err(anyhow::anyhow!("PDFium no pudo copiar las páginas")) };
         sys::FPDF_CloseDocument(dest);
         out
     }

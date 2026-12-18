@@ -281,7 +281,7 @@ pub fn add_text_layer(bytes: &[u8], password: Option<&str>, ocr: &Ocr, increment
         sys::FPDFFont_Close(font);
     }
     progress(n, n);
-    Ok((crate::pdfium::pages::save_doc(d.doc, incremental)?, added))
+    Ok((d.save(incremental)?, added))
 }
 
 /// La página dibujada a `w`×`h` píxeles, en RGBA.

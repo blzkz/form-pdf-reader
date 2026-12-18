@@ -342,7 +342,7 @@ pub fn images_to_pdf(pages: &[ScanImage]) -> Result<Vec<u8>> {
                 sys::FPDFPage_GenerateContent(page);
                 sys::FPDF_ClosePage(page);
             }
-            crate::pdfium::pages::save_doc(doc, false)
+            crate::pdfium::pages::save_doc(doc, false, 0)
         })();
         sys::FPDF_CloseDocument(doc);
         r

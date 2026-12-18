@@ -869,6 +869,25 @@ fn rellenar_un_campo(doc: &mut Document, texto: &str, xfa_datos: bool) -> Option
 /// se abren con su tipo, se dibujan, se rellena un campo, se guarda como
 /// actualización incremental y el dato se lee al reabrir. Dos están cifrados
 /// (contraseña de propietario).
+/// Posiciones (desde `from`) de los streams de referencias cruzadas a los
+/// que apunta un `startxref` y que no llevan `/Type /XRef`.
+fn xref_streams_sin_tipo(pdf: &[u8], from: usize) -> Vec<usize> {
+    let mut mal = Vec::new();
+    for (i, _) in pdf.windows(9).enumerate().filter(|(_, w)| *w == b"startxref") {
+        let n: String = pdf[i + 9..].iter().map(|&b| b as char).skip_while(char::is_ascii_whitespace).take_while(char::is_ascii_digit).collect();
+        let Ok(at) = n.parse::<usize>() else { continue };
+        if at < from || at >= i || pdf[at..].starts_with(b"xref") {
+            continue;
+        }
+        let Some(fin) = pdf[at..i].windows(6).position(|w| w == b"stream") else { continue };
+        let dict = &pdf[at..at + fin];
+        if !dict.windows(5).any(|w| w == b"/Type") {
+            mal.push(at);
+        }
+    }
+    mal
+}
+
 fn corpus() {
     let casos = [
         ("hmrc-chv1.pdf", FormKind::XfaFull),
@@ -900,7 +919,12 @@ fn corpus() {
         doc.save(&out).unwrap();
         drop(doc);
         let orig = std::fs::read(&src).unwrap();
-        assert!(std::fs::read(&out).unwrap().starts_with(&orig), "{f}: el original debe quedar intacto");
+        let guardado = std::fs::read(&out).unwrap();
+        assert!(guardado.starts_with(&orig), "{f}: el original debe quedar intacto");
+        // Sin /Type /XRef Acrobat no reconoce la sección y da por inválida
+        // cualquier firma digital que se añada después (le pasaba a irs-f1040x
+        // y uscis-i9 con lo que guarda PDFium).
+        assert_eq!(xref_streams_sin_tipo(&guardado, orig.len()), Vec::<usize>::new(), "{f}: referencias cruzadas sin /Type /XRef");
         let mut d2 = Document::open(&out).unwrap();
         d2.set_alert_handler(Box::new(|_| form_pdf_reader::pdfium::AlertAnswer::Ok));
         assert_eq!(d2.is_xfa(), xfa, "{f}: XFA cargado al reabrir");

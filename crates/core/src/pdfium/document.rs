@@ -1165,7 +1165,11 @@ impl Document {
         if ok == 0 {
             bail!("{}", crate::t!("err.serialize"));
         }
-        Ok(w.buf)
+        let mut buf = w.buf;
+        if incremental {
+            super::pages::fix_xref_stream_type(&mut buf, self._data.len());
+        }
+        Ok(buf)
     }
 
     /// Bytes que se escribirían al guardar.
