@@ -160,7 +160,7 @@
     <string name="dsig_password_wrong">La contraseña no es correcta.</string>
     <string name="dsig_no_key">No se encuentra la clave privada del certificado.</string>
     <string name="dsig_failed">No se pudo firmar: %1$s</string>
-    <string name="dsig_place_hint">Toca en la página donde quieras la firma digital.</string>
+    <string name="dsig_place_hint">Arrastra con un dedo para dibujar el recuadro de la firma digital, o toca para ponerlo del tamaño normal.</string>
     <string name="dsig_done">Firmado y guardado.</string>
     <string name="dsig_signed_name">%1$s_firmado.pdf</string>
     <string name="dsig_no_device_title">No hay certificados en el dispositivo</string>

@@ -36,6 +36,10 @@ pub fn signature_texture(ctx: &egui::Context, sig: &SavedSignature, height: i32)
 
 const HANDLE: f32 = 12.0;
 const MIN_W: f32 = 20.0;
+/// Tamaño mínimo (en puntos) del recuadro de una firma digital dibujado.
+const BOX_MIN: (f32, f32) = (40.0, 16.0);
+/// Lo que hay que mover el ratón (en píxeles) para dibujar en vez de pulsar.
+const BOX_DRAG: f32 = 6.0;
 
 impl DocView {
     /// La firma sigue al ratón hasta pulsar en una página (Esc cancela).
@@ -50,12 +54,25 @@ impl DocView {
         self.placing.is_some() || self.placing_box.is_some()
     }
 
-    /// El recuadro de una firma digital visible (`w`×`h` puntos) sigue al
-    /// ratón hasta pulsar en una página (Esc cancela).
+    /// El recuadro de una firma digital visible: se dibuja arrastrando en
+    /// la página, como en Adobe; una pulsación sin arrastrar lo pone de
+    /// `w`×`h` puntos centrado allí (Esc cancela).
     pub fn start_placing_digital(&mut self, w: f32, h: f32) {
         self.sig_selected = None;
         self.placing = None;
         self.placing_box = Some((w, h));
+        self.box_drag = None;
+    }
+
+    /// El recuadro dibujado de `a` a `b` (puntos de la página `page`):
+    /// dentro de la página y, como poco, de `BOX_MIN`.
+    fn drawn_box(&self, page: usize, a: (f64, f64), b: (f64, f64)) -> [f32; 4] {
+        let (pw, ph) = self.doc.page_size(page);
+        let x0 = (a.0.min(b.0) as f32).max(0.0);
+        let y0 = (a.1.min(b.1) as f32).max(0.0);
+        let x1 = (a.0.max(b.0) as f32).min(pw).max(x0 + BOX_MIN.0);
+        let y1 = (a.1.max(b.1) as f32).min(ph).max(y0 + BOX_MIN.1);
+        self.clamp_to_page(page, [x0, y0, x1, y1])
     }
 
     /// Rectángulo en pantalla de un rectángulo de página.
@@ -103,6 +120,7 @@ impl DocView {
                     }
                     Key::Escape if self.placing_box.is_some() => {
                         self.placing_box = None;
+                        self.box_drag = None;
                         ev.digital_cancelled = true;
                         return true;
                     }
@@ -117,17 +135,33 @@ impl DocView {
 
         if let Some((w, h)) = self.placing_box {
             for e in events {
-                if let Event::PointerButton { pos, button: PointerButton::Primary, pressed: true, .. } = e
-                    && area.contains(*pos)
-                    && let Some((page, x, y)) = self.hit(*pos)
-                {
-                    let (x, y) = (x as f32, y as f32);
-                    let r = self.clamp_to_page(page, [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0]);
-                    self.placing_box = None;
-                    ev.digital_placed = Some((page, r));
-                    ctx.request_repaint();
-                    return true;
+                match e {
+                    Event::PointerButton { pos, button: PointerButton::Primary, pressed: true, .. } if area.contains(*pos) => {
+                        if let Some((page, x, y)) = self.hit(*pos) {
+                            self.box_drag = Some((page, (x, y), *pos));
+                        }
+                    }
+                    Event::PointerButton { pos, button: PointerButton::Primary, pressed: false, .. } => {
+                        let Some((page, start, start_pos)) = self.box_drag.take() else { continue };
+                        let r = match self.page_point(page, *pos) {
+                            // Arrastrando: el recuadro dibujado.
+                            Some(end) if start_pos.distance(*pos) >= BOX_DRAG => self.drawn_box(page, start, end),
+                            // Una pulsación: del tamaño de siempre, centrado.
+                            _ => {
+                                let (x, y) = (start.0 as f32, start.1 as f32);
+                                self.clamp_to_page(page, [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0])
+                            }
+                        };
+                        self.placing_box = None;
+                        ev.digital_placed = Some((page, r));
+                        ctx.request_repaint();
+                        return true;
+                    }
+                    _ => {}
                 }
+            }
+            if self.box_drag.is_some() {
+                ctx.request_repaint();
             }
             if ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| area.contains(p)) {
                 ctx.set_cursor_icon(CursorIcon::Crosshair);
@@ -285,14 +319,30 @@ impl DocView {
             }
         }
         if let Some((w, h)) = self.placing_box {
+            let label = |r: Rect| {
+                let size = (r.height() * 0.22).clamp(9.0, 18.0);
+                painter.text(r.center(), egui::Align2::CENTER_CENTER, format!("{}  {}", crate::theme::icon::SEAL_CHECK, form_pdf_reader::t!("dsig.box_label")), egui::FontId::proportional(size), accent);
+            };
+            // Dibujándolo: el recuadro tal como quedará.
+            if let Some((page, start, _)) = self.box_drag {
+                if let Some(p) = ctx.input(|i| i.pointer.hover_pos())
+                    && let Some(end) = self.page_point(page, p)
+                    && let Some(r) = self.sig_screen_rect(page, self.drawn_box(page, start, end))
+                {
+                    painter.rect(r, 3.0, accent.gamma_multiply(0.12), Stroke::new(1.5, accent), StrokeKind::Outside);
+                    if r.height() >= 14.0 && r.width() >= 60.0 {
+                        label(r);
+                    }
+                }
+                return;
+            }
             if let Some(p) = ctx.input(|i| i.pointer.hover_pos())
                 && self.hit(p).is_some()
             {
                 let s = self.zoom * PT_TO_PX;
                 let r = Rect::from_center_size(p, Vec2::new(w * s, h * s));
                 painter.rect(r, 3.0, accent.gamma_multiply(0.12), Stroke::new(1.5, accent), StrokeKind::Outside);
-                let size = (h * s * 0.22).clamp(9.0, 18.0);
-                painter.text(r.center(), egui::Align2::CENTER_CENTER, format!("{}  {}", crate::theme::icon::SEAL_CHECK, form_pdf_reader::t!("dsig.box_label")), egui::FontId::proportional(size), accent.gamma_multiply(1.0));
+                label(r);
             }
             return;
         }

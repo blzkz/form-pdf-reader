@@ -160,7 +160,7 @@
     <string name="dsig_password_wrong">Das Passwort ist falsch.</string>
     <string name="dsig_no_key">Der private Schlüssel des Zertifikats wurde nicht gefunden.</string>
     <string name="dsig_failed">Signieren nicht möglich: %1$s</string>
-    <string name="dsig_place_hint">Tippen Sie auf die Stelle der Seite für die digitale Signatur.</string>
+    <string name="dsig_place_hint">Ziehen Sie mit einem Finger, um den Rahmen der digitalen Signatur zu zeichnen, oder tippen Sie für die normale Größe.</string>
     <string name="dsig_done">Signiert und gespeichert.</string>
     <string name="dsig_signed_name">%1$s_signiert.pdf</string>
     <string name="dsig_no_device_title">Keine Zertifikate auf dem Gerät</string>

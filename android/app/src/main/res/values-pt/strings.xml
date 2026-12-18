@@ -160,7 +160,7 @@
     <string name="dsig_password_wrong">A palavra-passe não está correta.</string>
     <string name="dsig_no_key">Não foi encontrada a chave privada do certificado.</string>
     <string name="dsig_failed">Não foi possível assinar: %1$s</string>
-    <string name="dsig_place_hint">Toque na página onde quer a assinatura digital.</string>
+    <string name="dsig_place_hint">Arraste com um dedo para desenhar o quadro da assinatura digital, ou toque para o pôr no tamanho normal.</string>
     <string name="dsig_done">Assinado e guardado.</string>
     <string name="dsig_signed_name">%1$s_assinado.pdf</string>
     <string name="dsig_no_device_title">Não há certificados no dispositivo</string>

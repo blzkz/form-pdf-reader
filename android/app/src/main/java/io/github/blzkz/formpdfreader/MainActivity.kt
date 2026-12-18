@@ -1342,7 +1342,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Where the signature goes: a tap on the page if it is a new visible one. */
+    /** Where the signature goes: a box drawn on the page (or a tap) if it is a new visible one. */
     /** [signer] null: the DNIe, read when signing. */
     private fun placeDigital(t: DocTab, o: DigitalSign.Options, signer: CertSigner?) {
         when {
@@ -1350,8 +1350,13 @@ class MainActivity : AppCompatActivity() {
             o.field != null -> saveSigned(t, o, DigitalPlacement.Field(o.field), signer)
             else -> {
                 Toast.makeText(this, R.string.dsig_place_hint, Toast.LENGTH_LONG).show()
-                t.view.startPlacingDigital { page, x, y ->
-                    val (w, h) = if (o.handwrittenId != null) Pair(240f, 66f) else Pair(200f, 54f)
+                t.view.startPlacingDigital { page, x, y, width, height ->
+                    // A tap: the usual size.
+                    val (w, h) = when {
+                        width > 0f -> Pair(width, height)
+                        o.handwrittenId != null -> Pair(240f, 66f)
+                        else -> Pair(200f, 54f)
+                    }
                     saveSigned(t, o, DigitalPlacement.New(page.toUInt(), x, y, w, h), signer)
                 }
             }

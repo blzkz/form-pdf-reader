@@ -161,7 +161,7 @@
     <string name="dsig_password_wrong">The password is not correct.</string>
     <string name="dsig_no_key">The private key of the certificate cannot be found.</string>
     <string name="dsig_failed">Could not sign: %1$s</string>
-    <string name="dsig_place_hint">Tap on the page where you want the digital signature.</string>
+    <string name="dsig_place_hint">Drag with one finger to draw the digital signature box, or tap to place it at the normal size.</string>
     <string name="dsig_done">Signed and saved.</string>
     <string name="dsig_signed_name">%1$s_signed.pdf</string>
     <string name="dsig_no_device_title">No certificates on the device</string>

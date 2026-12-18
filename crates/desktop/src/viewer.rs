@@ -95,8 +95,12 @@ pub struct DocView {
     /// Solo lectura: el documento está bloqueado por una firma digital y no
     /// se puede rellenar (la herramienta Formulario no hace nada).
     read_only: bool,
-    /// Firma digital visible por colocar: su tamaño en puntos.
+    /// Firma digital visible por colocar: su tamaño en puntos (el de una
+    /// pulsación sin arrastrar).
     placing_box: Option<(f32, f32)>,
+    /// El recuadro de la firma digital que se está dibujando: página, punto
+    /// de página y de pantalla donde empezó.
+    box_drag: Option<(usize, (f64, f64), Pos2)>,
     /// Firma puesta (aún no escrita en el PDF) seleccionada, su arrastre y
     /// la imagen de cada una con su alto en píxeles (por su posición en
     /// `Document::placed_signatures`).
@@ -164,6 +168,7 @@ impl DocView {
             placing: None,
             read_only: false,
             placing_box: None,
+            box_drag: None,
             sig_selected: None,
             sig_drag: None,
             sig_tex: Vec::new(),

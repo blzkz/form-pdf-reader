@@ -160,7 +160,7 @@
     <string name="dsig_password_wrong">Le mot de passe est incorrect.</string>
     <string name="dsig_no_key">La clé privée du certificat est introuvable.</string>
     <string name="dsig_failed">Impossible de signer : %1$s</string>
-    <string name="dsig_place_hint">Touchez la page à l’endroit de la signature numérique.</string>
+    <string name="dsig_place_hint">Faites glisser un doigt pour dessiner le cadre de la signature numérique, ou touchez pour le placer à la taille normale.</string>
     <string name="dsig_done">Signé et enregistré.</string>
     <string name="dsig_signed_name">%1$s_signe.pdf</string>
     <string name="dsig_no_device_title">Aucun certificat sur l’appareil</string>
