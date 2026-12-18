@@ -143,7 +143,7 @@
     <string name="dsig_visible">Visibile</string>
     <string name="dsig_invisible">Invisibile</string>
     <string name="dsig_where">Dove</string>
-    <string name="dsig_where_tap">Tocca la pagina</string>
+    <string name="dsig_where_tap">Disegnare sulla pagina</string>
     <string name="dsig_field">Campo «%1$s»</string>
     <string name="dsig_field_page">Campo «%1$s» (pagina %2$s)</string>
     <string name="dsig_handwritten">Firma autografa</string>
@@ -160,7 +160,7 @@
     <string name="dsig_password_wrong">La password non è corretta.</string>
     <string name="dsig_no_key">Impossibile trovare la chiave privata del certificato.</string>
     <string name="dsig_failed">Impossibile firmare: %1$s</string>
-    <string name="dsig_place_hint">Tocca la pagina dove vuoi la firma digitale.</string>
+    <string name="dsig_place_hint">Trascina con un dito per disegnare il riquadro della firma digitale, o tocca per metterlo della misura normale.</string>
     <string name="dsig_done">Firmato e salvato.</string>
     <string name="dsig_signed_name">%1$s_firmato.pdf</string>
     <string name="dsig_no_device_title">Nessun certificato sul dispositivo</string>

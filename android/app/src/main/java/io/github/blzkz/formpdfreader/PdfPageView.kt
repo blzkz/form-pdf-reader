@@ -521,6 +521,7 @@ class PdfPageView(context: Context) : View(context) {
             drawHits(canvas, slot.page, r, s)
         }
         drawSignatures(canvas)
+        drawDigitalBox(canvas)
         drawSelection(canvas)
         drawAnnotOverlay(canvas)
     }
@@ -676,17 +677,119 @@ class PdfPageView(context: Context) : View(context) {
     private val sigBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val handleRadius = 12 * density
 
-    /** Waiting for a tap on the page for a digital signature: page and point (points from the top left). */
-    private var placingDigital: ((Int, Float, Float) -> Unit)? = null
+    /**
+     * Waiting for where the digital signature goes: its page, centre and size
+     * in points from the top left (size 0: the usual one, for a tap).
+     */
+    private var placingDigital: ((Int, Float, Float, Float, Float) -> Unit)? = null
 
     val isPlacingSignature get() = placingId != null || placingDigital != null
 
-    /** The next tap on a page gives where the digital signature goes. */
-    fun startPlacingDigital(onPlaced: (page: Int, x: Float, y: Float) -> Unit) {
+    /**
+     * The box of the digital signature: drawn by dragging one finger (or the
+     * mouse) on a page, as in Adobe; a tap puts it at the usual size there.
+     * Two fingers still scroll and zoom.
+     */
+    fun startPlacingDigital(onPlaced: (page: Int, x: Float, y: Float, width: Float, height: Float) -> Unit) {
         placingId = null
         selectedSig = null
         placingDigital = onPlaced
+        digitalBox = null
         invalidate()
+    }
+
+    /** The box being drawn, in points of [digitalBoxPage] (x0, y0, x1, y1). */
+    private var digitalBox: FloatArray? = null
+    private var digitalBoxPage = -1
+    private var digitalDownX = 0f
+    private var digitalDownY = 0f
+    private var digitalMoved = false
+    private var digitalMultiTouch = false
+    private val digitalBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+
+    /** The box drawn from (x0, y0) to (x1, y1): inside the page, and at least [DIGITAL_BOX_MIN_W]×[DIGITAL_BOX_MIN_H]. */
+    private fun digitalBoxRect(page: Int, z: FloatArray): RectF {
+        val info = pages.getOrNull(page)
+        val pw = info?.widthPt ?: Float.MAX_VALUE
+        val ph = info?.heightPt ?: Float.MAX_VALUE
+        var l = min(z[0], z[2]).coerceAtLeast(0f)
+        var t = min(z[1], z[3]).coerceAtLeast(0f)
+        var r = max(z[0], z[2]).coerceAtMost(pw).coerceAtLeast(l + DIGITAL_BOX_MIN_W)
+        var b = max(z[1], z[3]).coerceAtMost(ph).coerceAtLeast(t + DIGITAL_BOX_MIN_H)
+        // Too near the edge to fit: moved inside.
+        if (r > pw) { l -= r - pw; r = pw }
+        if (b > ph) { t -= b - ph; b = ph }
+        return RectF(max(l, 0f), max(t, 0f), r, b)
+    }
+
+    /** Drawing the box of the digital signature (see [startPlacingDigital]). */
+    private fun handleDigitalBox(e: MotionEvent): Boolean {
+        val cb = placingDigital ?: return false
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) digitalMultiTouch = false
+        if (e.pointerCount > 1 || digitalMultiTouch) {
+            // Two fingers: scroll and zoom; the box started is dropped.
+            if (!digitalMultiTouch) {
+                digitalMultiTouch = true
+                digitalBox = null
+                invalidate()
+            }
+            scaleGestures.onTouchEvent(e)
+            return true
+        }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val slot = slotAt(e.x, e.y)
+                digitalBoxPage = slot?.page ?: -1
+                digitalBox = slot?.let { toPagePoints(it.page, e.x, e.y) }?.let { floatArrayOf(it.x, it.y, it.x, it.y) }
+                digitalDownX = e.x
+                digitalDownY = e.y
+                digitalMoved = false
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val z = digitalBox ?: return true
+                if (!digitalMoved && hypot(e.x - digitalDownX, e.y - digitalDownY) < touchSlop) return true
+                digitalMoved = true
+                val p = toPagePoints(digitalBoxPage, e.x, e.y) ?: return true
+                z[2] = p.x
+                z[3] = p.y
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                val z = digitalBox ?: return true
+                digitalBox = null
+                placingDigital = null
+                invalidate()
+                if (digitalMoved) {
+                    val r = digitalBoxRect(digitalBoxPage, z)
+                    cb(digitalBoxPage, r.centerX(), r.centerY(), r.width(), r.height())
+                } else {
+                    cb(digitalBoxPage, z[0], z[1], 0f, 0f)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                digitalBox = null
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    /** The box of the digital signature while it is drawn. */
+    private fun drawDigitalBox(canvas: Canvas) {
+        val z = digitalBox?.takeIf { digitalMoved } ?: return
+        val slot = slotOf(digitalBoxPage) ?: return
+        val pr = digitalBoxRect(digitalBoxPage, z)
+        val l = slot.x - offsetX
+        val t = slot.y - offsetY
+        val r = RectF(l + pr.left * scale, t + pr.top * scale, l + pr.right * scale, t + pr.bottom * scale)
+        digitalBoxPaint.style = Paint.Style.FILL
+        digitalBoxPaint.alpha = 40
+        canvas.drawRect(r, digitalBoxPaint)
+        digitalBoxPaint.style = Paint.Style.STROKE
+        digitalBoxPaint.strokeWidth = 2 * density
+        digitalBoxPaint.alpha = 255
+        canvas.drawRect(r, digitalBoxPaint)
     }
 
     /** The next tap on a page places signature [id]. */
@@ -700,6 +803,7 @@ class PdfPageView(context: Context) : View(context) {
     fun cancelPlacingSignature() {
         placingId = null
         placingDigital = null
+        digitalBox = null
     }
 
     /** Reads the placed signatures again (after placing one, or saving). */
@@ -771,7 +875,7 @@ class PdfPageView(context: Context) : View(context) {
         placingDigital?.let { cb ->
             val slot = slotAt(x, y) ?: return true
             placingDigital = null
-            cb(slot.page, (x + offsetX - slot.x) / scale, (y + offsetY - slot.y) / scale)
+            cb(slot.page, (x + offsetX - slot.x) / scale, (y + offsetY - slot.y) / scale, 0f, 0f)
             return true
         }
         val id = placingId
@@ -808,8 +912,9 @@ class PdfPageView(context: Context) : View(context) {
 
     /** Moving, resizing or removing the selected signature. true if the event was for it. */
     private fun handleSignatureTouch(e: MotionEvent): Boolean {
+        if (handleDigitalBox(e)) return true
         // A mouse click places the signature waiting (taps go through the gestures).
-        if ((placingId != null || placingDigital != null) && e.isFromSource(InputDevice.SOURCE_MOUSE) && e.actionMasked == MotionEvent.ACTION_UP) {
+        if (placingId != null && e.isFromSource(InputDevice.SOURCE_MOUSE) && e.actionMasked == MotionEvent.ACTION_UP) {
             placeOrSelectSignature(e.x, e.y)
             return true
         }
@@ -2661,6 +2766,9 @@ class PdfPageView(context: Context) : View(context) {
 
         /** The least to drag to mark a zone, in points. */
         private const val MIN_ZONE_W = 30f
+        /** The smallest box (in points) of a digital signature drawn with the finger. */
+        private const val DIGITAL_BOX_MIN_W = 40f
+        private const val DIGITAL_BOX_MIN_H = 16f
         private const val MIN_ZONE_H = 8f
         private const val MENU_MARK_COLOR = 6
         private const val MENU_MARK_REMOVE = 7

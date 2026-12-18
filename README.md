@@ -114,8 +114,9 @@ made-up data and the public US Form I-9.
   The private key never leaves where it is (the system or the card signs);
   the key of a file is only in memory while signing. The signature can be
   visible (a box with the name and the date, and your handwritten signature
-  if you want, where you click or in a signature field of the document) or
-  invisible, with an optional reason and location and, on the desktop, an
+  if you want, drawn on the page by dragging as in Adobe, placed at the
+  usual size with a click or tap, or in a signature field of the document)
+  or invisible, with an optional reason and location and, on the desktop, an
   optional timestamp from a timestamp server (PAdES B-T). It is saved as a
   signed copy. In dynamic XFA forms the signature is invisible and Adobe
   Reader does not show it: it only recognises the form's own XFA signature
