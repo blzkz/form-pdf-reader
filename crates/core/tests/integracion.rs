@@ -869,6 +869,41 @@ fn rellenar_un_campo(doc: &mut Document, texto: &str, xfa_datos: bool) -> Option
 /// se abren con su tipo, se dibujan, se rellena un campo, se guarda como
 /// actualización incremental y el dato se lee al reabrir. Dos están cifrados
 /// (contraseña de propietario).
+/// Una página con cientos de anotaciones (como las notas a mano de BOOX,
+/// un sello por trazo) se dibuja desde una copia con ellas aplanadas: igual
+/// que dibujándolas una a una, y una anotación nueva se ve en seguida.
+fn muchas_anotaciones() {
+    let src = Path::new("tests/fixtures/normal.pdf");
+    let mut doc = Document::open(src).unwrap();
+    for i in 0..320 {
+        let (x, y) = (60.0 + (i % 20) as f32 * 24.0, 80.0 + (i / 20) as f32 * 40.0);
+        doc.add_ink(0, &[vec![[x, y], [x + 12.0, y + 18.0], [x + 20.0, y]]], 1.5, [20, 20, 120]).unwrap();
+    }
+    let out = tmp("muchas-anotaciones.pdf");
+    doc.save(&out).unwrap();
+    drop(doc);
+    let mut doc = Document::open(&out).unwrap();
+    assert!(doc.draws_flattened(0), "la página con 320 anotaciones debe dibujarse aplanada");
+    assert!(!doc.draws_flattened(1), "la que no tiene anotaciones, como siempre");
+    let (w, h) = doc.page_size(0);
+    let (pw, ph) = (w as i32, h as i32);
+    let dibujo = |doc: &mut Document, plano: bool| {
+        doc.set_flat_rendering(plano);
+        doc.render(0, pw, ph).unwrap()
+    };
+    let distintos = |a: &[u8], b: &[u8]| a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p.iter().zip(q.iter()).any(|(u, v)| u.abs_diff(*v) > 8)).count();
+    let (normal, plano) = (dibujo(&mut doc, false), dibujo(&mut doc, true));
+    assert!(distintos(&normal, &[255; 4].repeat(normal.len() / 4)) > 1000, "deben verse los trazos");
+    assert_eq!(distintos(&normal, &plano), 0, "aplanada debe verse igual");
+    // Una anotación nueva rehace la copia: se ve también aplanada (dibujada
+    // antes de cambiar de modo, que también la rehace).
+    doc.add_ink(0, &[vec![[100.0, 700.0], [400.0, 760.0]]], 4.0, [200, 0, 0]).unwrap();
+    assert!(doc.draws_flattened(0));
+    let plano = doc.render(0, pw, ph).unwrap();
+    let normal = dibujo(&mut doc, false);
+    assert_eq!(distintos(&normal, &plano), 0, "tras añadir una anotación");
+}
+
 /// Posiciones (desde `from`) de los streams de referencias cruzadas a los
 /// que apunta un `startxref` y que no llevan `/Type /XRef`.
 fn xref_streams_sin_tipo(pdf: &[u8], from: usize) -> Vec<usize> {
@@ -1189,6 +1224,7 @@ fn pdfium_completo() {
     saltos_de_linea();
     seleccion_en_campos();
     corpus();
+    muchas_anotaciones();
     contraseña_de_usuario();
     adjuntos();
     fechas_y_cascada();

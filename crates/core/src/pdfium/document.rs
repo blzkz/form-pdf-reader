@@ -16,6 +16,7 @@ pub use super::host::{AlertAnswer, AlertButtons, AlertIcon, AlertRequest};
 
 mod annotations;
 mod digital;
+mod flat;
 mod links;
 mod print;
 mod signatures;
@@ -167,6 +168,10 @@ pub struct Document {
     /// Firmas manuscritas puestas en esta sesión (ver `signatures`).
     signatures: Vec<PlacedSignature>,
     sig_counter: u32,
+    /// Copia aplanada para dibujar las páginas con muchísimas anotaciones
+    /// (ver `flat`).
+    flat: RefCell<flat::FlatCache>,
+    flat_enabled: bool,
     /// Bytes entregados a PDFium. PDFium los lee de forma perezosa: deben vivir tanto
     /// como `doc`. Se declara el último para que se libere después.
     _data: Box<[u8]>,
@@ -255,6 +260,8 @@ impl Document {
             extent_cache: RefCell::new(HashMap::new()),
             signatures: Vec::new(),
             sig_counter: 0,
+            flat: RefCell::new(flat::FlatCache::default()),
+            flat_enabled: true,
             _data: data,
         };
         // Adjuntos ya incrustados en el PDF.
@@ -434,7 +441,11 @@ impl Document {
             // En XFA dinámico el contenido PDF de la página es el aviso de
             // "necesita Adobe Reader": todo lo útil lo dibuja FFLDraw.
             if !self.is_dynamic_xfa() {
-                sys::FPDF_RenderPageBitmap(bmp, page, -x, -y, w, h, 0, flags);
+                // Con muchísimas anotaciones, la copia con ellas aplanadas.
+                match self.flat_page(idx).filter(|_| !printing) {
+                    Some(flat) => sys::FPDF_RenderPageBitmap(bmp, flat, -x, -y, w, h, 0, flags & !(sys::FPDF_ANNOT as c_int)),
+                    None => sys::FPDF_RenderPageBitmap(bmp, page, -x, -y, w, h, 0, flags),
+                }
             }
             if !self.form.is_null() {
                 sys::FPDF_FFLDraw(self.form, bmp, page, -x, -y, w, h, 0, flags);
