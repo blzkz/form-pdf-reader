@@ -20,8 +20,36 @@ const PAGE_GAP: f32 = 16.0;
 const MARGIN: f32 = 20.0;
 /// Alto de tesela en píxeles físicos.
 const TILE_PX: i32 = 1024;
-/// Máximo de teselas renderizadas por fotograma (mantiene la UI fluida).
-const TILE_BUDGET: usize = 8;
+/// Tiempo de un fotograma para renderizar teselas: las que no caben se
+/// hacen en los siguientes (mientras, se ve la anterior estirada). En una
+/// página pesada una tesela tarda cientos de milisegundos; varias seguidas
+/// congelaban la interfaz.
+const TILE_TIME: Duration = Duration::from_millis(25);
+
+/// Lo que queda para renderizar teselas en este fotograma.
+struct TileBudget {
+    until: Instant,
+    rendered: usize,
+    /// Quedaron teselas por hacer: hace falta otro fotograma.
+    left: bool,
+}
+
+impl TileBudget {
+    fn new() -> TileBudget {
+        TileBudget { until: Instant::now() + TILE_TIME, rendered: 0, left: false }
+    }
+
+    /// Se puede renderizar otra tesela (al menos una por fotograma).
+    fn take(&mut self) -> bool {
+        if self.rendered == 0 || Instant::now() < self.until {
+            self.rendered += 1;
+            true
+        } else {
+            self.left = true;
+            false
+        }
+    }
+}
 
 struct Tile {
     tex: TextureHandle,
@@ -1005,7 +1033,7 @@ impl DocView {
             painter.rect_filled(rect, 0.0, ui.visuals().extreme_bg_color);
 
             let visible = viewport.translate(rect.min.to_vec2());
-            let mut budget = TILE_BUDGET;
+            let mut budget = TileBudget::new();
             let mut center_page = None;
             for (i, r) in layout_rects.iter() {
                 let i = *i;
@@ -1034,7 +1062,7 @@ impl DocView {
                 self.current_page = c;
                 self.doc.set_current_page(c);
             }
-            if budget == 0 {
+            if budget.left {
                 ctx.request_repaint();
             }
 
@@ -1158,7 +1186,7 @@ impl DocView {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_tiles(&mut self, ctx: &egui::Context, painter: &egui::Painter, i: usize, pr: Rect, visible: Rect, budget: &mut usize) {
+    fn draw_tiles(&mut self, ctx: &egui::Context, painter: &egui::Painter, i: usize, pr: Rect, visible: Rect, budget: &mut TileBudget) {
         let (w, h) = self.doc.page_size(i);
         let page_w = (w * self.scale_px).round().max(1.0) as i32;
         let page_h = (h * self.scale_px).round().max(1.0) as i32;
@@ -1167,6 +1195,9 @@ impl DocView {
         let ppp = ctx.pixels_per_point();
         let ntiles = (shown_h + TILE_PX - 1) / TILE_PX;
         self.redraw_rects(i, page_w, page_h, shown_h, key, visible, pr);
+        // Las teselas cerca de la vista: primero las que se ven, luego las
+        // del margen (se adelantan por si se sigue desplazando).
+        let mut near = Vec::new();
         for t in 0..ntiles {
             let ty = t * TILE_PX;
             let th = TILE_PX.min(shown_h - ty);
@@ -1175,30 +1206,37 @@ impl DocView {
             let min = pr.min + Vec2::new(0.0, ty as f32 / ppp);
             let min = Pos2::new((min.x * ppp).round() / ppp, (min.y * ppp).round() / ppp);
             let tile_rect = Rect::from_min_size(min, Vec2::new(page_w as f32 / ppp, th as f32 / ppp));
-            if !tile_rect.intersects(visible.expand(300.0)) {
-                continue;
+            if tile_rect.intersects(visible.expand(300.0)) {
+                near.push((t, ty, th, tile_rect));
             }
+        }
+        let mut order: Vec<usize> = (0..near.len()).collect();
+        order.sort_by_key(|&k| !near[k].3.intersects(visible));
+        for k in order {
+            let (t, ty, th, _) = near[k];
             let needs = match self.tiles.get(&(i, t)) {
                 Some(tile) => tile.dirty || tile.scale_key != key,
                 None => true,
             };
-            if needs && *budget > 0 {
-                *budget -= 1;
-                if let Some(px) = self.doc.render_region(i, page_w, page_h, 0, ty, page_w, th) {
-                    let img = egui::ColorImage::from_rgba_unmultiplied([page_w as usize, th as usize], &px);
-                    match self.tiles.get_mut(&(i, t)) {
-                        Some(tile) => {
-                            tile.tex.set(img, TextureOptions::LINEAR);
-                            tile.scale_key = key;
-                            tile.dirty = false;
-                        }
-                        None => {
-                            let tex = ctx.load_texture(format!("p{i}t{t}"), img, TextureOptions::LINEAR);
-                            self.tiles.insert((i, t), Tile { tex, scale_key: key, dirty: false });
-                        }
+            if needs
+                && budget.take()
+                && let Some(px) = self.doc.render_region(i, page_w, page_h, 0, ty, page_w, th)
+            {
+                let img = egui::ColorImage::from_rgba_unmultiplied([page_w as usize, th as usize], &px);
+                match self.tiles.get_mut(&(i, t)) {
+                    Some(tile) => {
+                        tile.tex.set(img, TextureOptions::LINEAR);
+                        tile.scale_key = key;
+                        tile.dirty = false;
+                    }
+                    None => {
+                        let tex = ctx.load_texture(format!("p{i}t{t}"), img, TextureOptions::LINEAR);
+                        self.tiles.insert((i, t), Tile { tex, scale_key: key, dirty: false });
                     }
                 }
             }
+        }
+        for (t, _, _, tile_rect) in near {
             if let Some(tile) = self.tiles.get(&(i, t)) {
                 painter.image(tile.tex.id(), tile_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
             }
