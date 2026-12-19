@@ -11,8 +11,8 @@ android {
         minSdk = 26
         // Google Play requires API 36 for new apps and updates (August 2026).
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.2.4"
+        versionCode = 33
+        versionName = "1.2.5"
         // The Rust core and PDFium are built for arm64 (scripts/android/build-rust.sh).
         ndk {
             abiFilters += listOf("arm64-v8a")
