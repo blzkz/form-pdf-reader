@@ -433,6 +433,7 @@ impl Document {
     }
 
     fn new_annot(&mut self, page: usize, subtype: u32) -> Result<Annot> {
+        self.flat_changed(page);
         let p = self.page(page);
         if p.is_null() {
             bail!("no existe la página {}", page + 1);
@@ -510,18 +511,21 @@ impl Document {
     /// y el resaltado es continuo). Lo que ya estaba marcado de otro color
     /// fuera de esos caracteres conserva el suyo.
     pub fn add_markup_range(&mut self, page: usize, kind: AnnotKind, start: i32, count: i32, color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         self.mark_range(page, kind, start, count, Some(color)).map(|_| ())
     }
 
     /// Quita la marca de ese tipo de los caracteres [start, start + count)
     /// (lo de alrededor sigue marcado). true si había algo que quitar.
     pub fn remove_markup_range(&mut self, page: usize, kind: AnnotKind, start: i32, count: i32) -> Result<bool> {
+        self.flat_changed(page);
         self.mark_range(page, kind, start, count, None)
     }
 
     /// Resalta, subraya o tacha el texto que ocupa `rects` (izquierda,
     /// arriba, derecha, abajo, como los de `text_rects`).
     pub fn add_markup(&mut self, page: usize, kind: AnnotKind, rects: &[[f64; 4]], color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         let lines: Vec<[f32; 4]> = rects.iter().map(|&[l, t, r, b]| [l as f32, b.min(t) as f32, r as f32, t.max(b) as f32]).collect();
         let lines = merge_lines(lines);
         if lines.is_empty() {
@@ -533,6 +537,7 @@ impl Document {
     /// Cambia el color de una marca de texto, un texto libre o un dibujo
     /// enteros. Devuelve su posición nueva en la lista de la página.
     pub fn set_annotation_color(&mut self, page: usize, index: usize, color: [u8; 3]) -> Result<usize> {
+        self.flat_changed(page);
         let info = self.annotation(page, index)?;
         let Some(a) = self.annot(page, index) else { bail!("no existe esa anotación") };
         // PDFium no cambia el color de una anotación con apariencia: se hace
@@ -564,6 +569,7 @@ impl Document {
     /// Cambia el tamaño de letra de un texto libre. Devuelve su posición
     /// nueva en la lista de la página.
     pub fn set_free_text_size(&mut self, page: usize, index: usize, size: f32) -> Result<usize> {
+        self.flat_changed(page);
         let info = self.annotation(page, index)?;
         if info.kind != AnnotKind::FreeText {
             bail!("no es un texto");
@@ -580,6 +586,7 @@ impl Document {
     /// cambia de letra y el dibujo se escala (una nota solo se mueve).
     /// Devuelve su posición nueva en la lista de la página.
     pub fn set_annotation_rect(&mut self, page: usize, index: usize, rect: [f32; 4]) -> Result<usize> {
+        self.flat_changed(page);
         let info = self.annotation(page, index)?;
         let Some(a) = self.annot(page, index) else { bail!("no existe esa anotación") };
         let [left, bottom, right, top] = self.clamp_to_page(page, rect);
@@ -752,6 +759,7 @@ impl Document {
     /// Pone una nota (un icono con un comentario) con su esquina superior
     /// izquierda en (x, y).
     pub fn add_note(&mut self, page: usize, x: f32, y: f32, text: &str, color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         self.put_note(page, x, y, text, color, "Comment")
     }
 
@@ -769,6 +777,7 @@ impl Document {
     /// Escribe `text` en la página, con su esquina superior izquierda en
     /// (x, y). Cada línea del texto es una línea en la página.
     pub fn add_free_text(&mut self, page: usize, x: f32, y: f32, text: &str, size: f32, color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         self.put_free_text(page, x, y, text, size, color, None)
     }
 
@@ -776,6 +785,7 @@ impl Document {
     /// arriba): las líneas se parten para caber en su ancho y, si no caben en
     /// su alto, la zona crece hacia abajo.
     pub fn add_free_text_in(&mut self, page: usize, rect: [f32; 4], text: &str, size: f32, color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         let [left, bottom, right, top] = rect;
         self.put_free_text(page, left, top, text, size, color, Some([right - left, top - bottom]))
     }
@@ -854,6 +864,7 @@ impl Document {
     /// Dibuja los trazos (puntos en coordenadas de página) con un grosor de
     /// `width` puntos, como una sola anotación.
     pub fn add_ink(&mut self, page: usize, strokes: &[Vec<[f32; 2]>], width: f32, color: [u8; 3]) -> Result<()> {
+        self.flat_changed(page);
         let strokes: Vec<&Vec<[f32; 2]>> = strokes.iter().filter(|s| !s.is_empty()).collect();
         if strokes.is_empty() {
             bail!("no hay trazos");
@@ -883,6 +894,7 @@ impl Document {
 
     /// Cambia el comentario de una nota o el texto de un texto libre.
     pub fn set_annotation_text(&mut self, page: usize, index: usize, text: &str) -> Result<()> {
+        self.flat_changed(page);
         let Some(info) = self.annotations(page).into_iter().find(|a| a.index == index) else { bail!("no existe esa anotación") };
         match info.kind {
             AnnotKind::FreeText => {
@@ -901,6 +913,7 @@ impl Document {
 
     /// Borra una anotación (y su ventana emergente, si tiene).
     pub fn remove_annotation(&mut self, page: usize, index: usize) -> Result<()> {
+        self.flat_changed(page);
         let p = self.page(page);
         let Some(a) = self.annot(page, index) else { bail!("no existe esa anotación") };
         let popup = unsafe { sys::FPDFAnnot_GetLinkedAnnot(a.0, c"Popup".as_ptr()) };

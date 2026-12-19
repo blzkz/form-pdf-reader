@@ -88,6 +88,9 @@ impl Document {
     /// Escribe en el PDF las firmas puestas (antes de guardar, imprimir o
     /// exportar). Desde entonces son parte de la página.
     pub fn commit_signatures(&mut self) -> Result<()> {
+        for p in &self.signatures {
+            self.flat_changed(p.page);
+        }
         for p in std::mem::take(&mut self.signatures) {
             self.create_stamp(&p)?;
         }
