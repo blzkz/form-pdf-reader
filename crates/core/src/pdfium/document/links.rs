@@ -67,9 +67,40 @@ impl Document {
         }
         unsafe {
             let link = sys::FPDFLink_GetLinkAtPoint(page, x, y);
-            if link.is_null() {
-                return None;
+            if link.is_null() { None } else { self.link_target(link) }
+        }
+    }
+
+    /// Los enlaces de una página: adónde llevan y lo que ocupan (izquierda,
+    /// arriba, derecha, abajo en coordenadas de página). Las anotaciones de
+    /// enlace primero y luego las direcciones escritas en el texto.
+    pub(super) fn page_links(&self, idx: usize) -> Vec<(Link, [f64; 4])> {
+        let page = self.page(idx);
+        if page.is_null() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        unsafe {
+            let mut pos = 0;
+            let mut link: sys::FPDF_LINK = std::ptr::null_mut();
+            while sys::FPDFLink_Enumerate(page, &mut pos, &mut link) != 0 {
+                let mut r = sys::FS_RECTF { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 };
+                if sys::FPDFLink_GetAnnotRect(link, &mut r) != 0
+                    && let Some(target) = self.link_target(link)
+                {
+                    out.push((target, [r.left as f64, r.top as f64, r.right as f64, r.bottom as f64]));
+                }
             }
+        }
+        for l in self.load_text_links(idx) {
+            out.extend(l.rects.iter().map(|r| (Link::Uri(l.url.clone()), *r)));
+        }
+        out
+    }
+
+    /// Adónde lleva una anotación de enlace.
+    fn link_target(&self, link: sys::FPDF_LINK) -> Option<Link> {
+        unsafe {
             let mut dest = sys::FPDFLink_GetDest(self.doc, link);
             let action = sys::FPDFLink_GetAction(link);
             if !action.is_null() {

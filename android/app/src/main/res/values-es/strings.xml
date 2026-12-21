@@ -279,4 +279,20 @@
     <string name="ocr_nothing">No hay páginas escaneadas: el documento ya tiene texto.</string>
     <string name="ocr_unavailable">El reconocimiento de texto no está disponible.</string>
     <string name="ocr_error">No se pudo reconocer el texto: %1$s</string>
+
+    <!-- Reading mode. -->
+    <string name="reading_mode">Modo lectura</string>
+    <string name="reading_back">Volver al PDF</string>
+    <string name="reading_confirm_title">¿Pasar al modo lectura?</string>
+    <string name="reading_confirm">El texto se recoloca para leerlo con comodidad en esta pantalla, sin ampliar ni moverte a los lados. El PDF no cambia y puedes volver cuando quieras.</string>
+    <string name="reading_enter">Modo lectura</string>
+    <string name="reading_text">Aspecto del texto</string>
+    <string name="reading_size">Tamaño del texto</string>
+    <string name="reading_font">Tipo de letra</string>
+    <string name="reading_sans">Sin remates</string>
+    <string name="reading_serif">Con remates</string>
+    <string name="reading_image">Imagen de la página %1$d. Toca para ampliarla</string>
+    <string name="reading_section">Lectura</string>
+    <string name="reading_button">Botón del modo lectura</string>
+    <string name="reading_button_help">Muestra un botón flotante en los PDF con mucho texto para leerlos recolocados en la pantalla. También está siempre en el menú del documento.</string>
 </resources>

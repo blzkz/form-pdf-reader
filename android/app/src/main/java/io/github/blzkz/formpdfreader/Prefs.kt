@@ -10,6 +10,9 @@ object Prefs {
     private const val SCAN_FILTER = "scan_filter"
     private const val SCAN_OCR = "scan_ocr"
     private const val SCAN_QUALITY = "scan_quality"
+    private const val READING_BUTTON = "reading_button"
+    private const val READING_SIZE = "reading_size"
+    private const val READING_SERIF = "reading_serif"
 
     private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -48,5 +51,25 @@ object Prefs {
 
     fun setScanQuality(c: Context, name: String) {
         prefs(c).edit().putString(SCAN_QUALITY, name).apply()
+    }
+
+    /** The floating button for the reading mode (on by default). */
+    fun readingButton(c: Context): Boolean = prefs(c).getBoolean(READING_BUTTON, true)
+
+    fun setReadingButton(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean(READING_BUTTON, on).apply()
+    }
+
+    /** Text size of the reading mode, in sp. */
+    fun readingSize(c: Context): Int = prefs(c).getInt(READING_SIZE, 18)
+
+    fun setReadingSize(c: Context, sp: Int) {
+        prefs(c).edit().putInt(READING_SIZE, sp).apply()
+    }
+
+    fun readingSerif(c: Context): Boolean = prefs(c).getBoolean(READING_SERIF, false)
+
+    fun setReadingSerif(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean(READING_SERIF, on).apply()
     }
 }

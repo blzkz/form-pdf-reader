@@ -93,6 +93,16 @@ made-up data and the public US Form I-9.
   can be moved, resized or removed. Saving writes them into the PDF as
   vector drawings, without touching what was there. Not on dynamic XFA
   forms, which Adobe Reader shows without annotations.
+- **Reading mode (Android):** PDFs with plenty of text (not forms to fill
+  in) show a floating button that, after asking, lays the text out again
+  for the width of the screen, to read it without zooming in or moving
+  sideways. The app works out the paragraphs, headings, lists and columns,
+  joins words and paragraphs split between lines, columns and pages, and
+  leaves out running heads and page numbers; figures, tables and formulas
+  are shown as pictures of the page that can be enlarged. The size of the
+  text (also by pinching) and its font can be changed. It is in the
+  document's menu too, and the button can be turned off in the settings.
+  Right-to-left scripts are not supported yet.
 - **Digital signatures with a certificate:** Sign > "Sign with
   certificate…" signs the document as it is (form data included) with a
   PAdES signature, the European standard that Adobe Reader recognises. The

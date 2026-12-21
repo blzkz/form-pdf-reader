@@ -280,4 +280,20 @@
     <string name="ocr_nothing">No scanned pages: the document already has text.</string>
     <string name="ocr_unavailable">Text recognition is not available.</string>
     <string name="ocr_error">Could not read the text: %1$s</string>
+
+    <!-- Reading mode. -->
+    <string name="reading_mode">Reading mode</string>
+    <string name="reading_back">Back to the PDF</string>
+    <string name="reading_confirm_title">Switch to reading mode?</string>
+    <string name="reading_confirm">The text is laid out again to read it comfortably on this screen, without zooming in or moving sideways. The PDF does not change, and you can go back whenever you want.</string>
+    <string name="reading_enter">Reading mode</string>
+    <string name="reading_text">Text appearance</string>
+    <string name="reading_size">Text size</string>
+    <string name="reading_font">Font</string>
+    <string name="reading_sans">Sans serif</string>
+    <string name="reading_serif">Serif</string>
+    <string name="reading_image">Picture from page %1$d. Tap to enlarge it</string>
+    <string name="reading_section">Reading</string>
+    <string name="reading_button">Reading mode button</string>
+    <string name="reading_button_help">Shows a floating button on PDFs with plenty of text to read them laid out for the screen. It is always in the document’s menu too.</string>
 </resources>

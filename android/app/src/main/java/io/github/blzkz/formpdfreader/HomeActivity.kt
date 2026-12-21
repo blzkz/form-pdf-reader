@@ -265,6 +265,10 @@ class HomeActivity : AppCompatActivity() {
         continuous.isChecked = Prefs.continuousXfa(this)
         continuous.setOnCheckedChangeListener { _, checked -> Prefs.setContinuousXfa(this, checked) }
 
+        val reading = findViewById<MaterialSwitch>(R.id.reading_switch)
+        reading.isChecked = Prefs.readingButton(this)
+        reading.setOnCheckedChangeListener { _, checked -> Prefs.setReadingButton(this, checked) }
+
         findViewById<TextView>(R.id.about_text).text = getString(R.string.about_text, appVersion())
         findViewById<View>(R.id.open_licenses).setOnClickListener {
             startActivity(Intent(this, LicensesActivity::class.java))

@@ -19,6 +19,7 @@ mod digital;
 mod flat;
 mod links;
 mod print;
+mod reflow;
 mod signatures;
 pub use annotations::{AnnotKind, Annotation};
 pub use digital::{DigitalSignature, SignedState};
@@ -172,6 +173,8 @@ pub struct Document {
     /// (ver `flat`).
     flat: RefCell<flat::FlatCache>,
     flat_enabled: bool,
+    /// Texto recolocable de las páginas (modo lectura, ver `reflow`).
+    reflow: RefCell<reflow::ReflowCache>,
     /// Bytes entregados a PDFium. PDFium los lee de forma perezosa: deben vivir tanto
     /// como `doc`. Se declara el último para que se libere después.
     _data: Box<[u8]>,
@@ -262,6 +265,7 @@ impl Document {
             sig_counter: 0,
             flat: RefCell::new(flat::FlatCache::default()),
             flat_enabled: true,
+            reflow: RefCell::new(reflow::ReflowCache::default()),
             _data: data,
         };
         // Adjuntos ya incrustados en el PDF.

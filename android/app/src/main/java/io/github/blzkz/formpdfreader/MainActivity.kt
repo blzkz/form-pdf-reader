@@ -35,9 +35,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.slider.Slider
 import com.google.android.material.tabs.TabLayout
 import java.io.File
 import java.io.FileInputStream
@@ -89,6 +92,11 @@ class MainActivity : AppCompatActivity() {
         var canEditPages = false
         /** It has digital signatures (changing its pages invalidates them). */
         var signed = false
+        /** It has plenty of text: the reading mode is offered. */
+        var readable = false
+        /** The reading mode, while it is on (over [view]), and the page it started from. */
+        var reading: ReadingView? = null
+        var readingFrom = 0
     }
 
     private lateinit var toolbar: MaterialToolbar
@@ -97,6 +105,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var container: FrameLayout
     private lateinit var pageChip: TextView
     private lateinit var toTop: View
+    private lateinit var readingButton: FloatingActionButton
     private lateinit var tools: View
     private lateinit var layoutGroup: MaterialButtonToggleGroup
     private lateinit var zoomLevel: MaterialButton
@@ -208,8 +217,13 @@ class MainActivity : AppCompatActivity() {
         container = findViewById(R.id.page_container)
         pageChip = findViewById(R.id.page_chip)
         toTop = findViewById(R.id.to_top)
-        toTop.setOnClickListener { current?.view?.goToPage(0) }
-        annotBar = AnnotationBar(this, findViewById(R.id.annot_bar)) { invalidateOptionsMenu() }
+        toTop.setOnClickListener { goToPage(0) }
+        readingButton = findViewById(R.id.reading)
+        readingButton.setOnClickListener { toggleReading() }
+        annotBar = AnnotationBar(this, findViewById(R.id.annot_bar)) {
+            invalidateOptionsMenu()
+            updateToTop()
+        }
         // The page number while scrolling: tapping it asks which page to go to.
         pageChip.setOnClickListener { askPage() }
         tools = findViewById(R.id.tools)
@@ -249,7 +263,12 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (searchBar.isVisible) closeSearch() else confirmAll { finish() }
+                val t = current
+                when {
+                    searchBar.isVisible -> closeSearch()
+                    t?.reading != null -> closeReading(t)
+                    else -> confirmAll { finish() }
+                }
             }
         })
 
@@ -309,6 +328,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The setting of the floating button may have changed.
+        updateToTop()
+    }
+
     override fun onStop() {
         super.onStop()
         // Android may close the app while it is in the background: the
@@ -350,7 +375,10 @@ class MainActivity : AppCompatActivity() {
             if (t === current) updateToTop()
         }
         view.onInlineChanged = { if (t === current) updateToTop() }
-        view.onSignaturesChanged = { markModified(t) }
+        view.onSignaturesChanged = {
+            markModified(t)
+            if (t === current) updateToTop()
+        }
         view.onAnnotChanged = { markModified(t) }
         view.onAnnotError = { e -> showError(getString(R.string.annot_error, e.message ?: "")) }
         view.onSignatureError = { e -> showError(getString(R.string.sign_error, e.message ?: "")) }
@@ -361,8 +389,8 @@ class MainActivity : AppCompatActivity() {
                 updateToTop()
             }
         }
-        // Below the page number chip and the "back to the top" button.
-        container.addView(view, container.childCount - 2)
+        // Below the page number chip and the floating buttons.
+        container.addView(view, container.childCount - FLOATING)
         docs += t
         val tab = tabs.newTab().setCustomView(R.layout.item_tab).setTag(t)
         tab.customView?.findViewById<View>(R.id.tab_close)?.setOnClickListener { closeTab(t) }
@@ -377,13 +405,16 @@ class MainActivity : AppCompatActivity() {
         val old = current
         if (old != null && old !== t) {
             old.view.visibility = View.GONE
+            old.reading?.visibility = View.GONE
             old.view.clearSelection()
             old.view.clearSearch()
             old.view.trimMemory()
         }
         current = t
-        t.view.visibility = View.VISIBLE
-        t.view.requestFocus()
+        t.view.isVisible = t.reading == null
+        t.reading?.visibility = View.VISIBLE
+        if (t.reading != null && searchBar.isVisible) closeSearch()
+        (t.reading ?: t.view).requestFocus()
         progress.isVisible = t.loading
         updateTitle()
         updateTools()
@@ -418,6 +449,11 @@ class MainActivity : AppCompatActivity() {
         if (current === t) current = null
         // Selects the next tab.
         tabs.getTabAt(i)?.let { tabs.removeTab(it) }
+        t.reading?.let {
+            it.close()
+            container.removeView(it)
+            t.reading = null
+        }
         container.removeView(t.view)
         t.view.setDocument(null)
         release(t)
@@ -508,6 +544,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         if (t === current) invalidateOptionsMenu()
                     }
+                    checkReadable(t, d)
                     PdfEngine.run({ d.lockedBySignature() }) { l ->
                         t.locked = l.getOrNull() == true
                         t.view.readOnly = t.locked
@@ -886,6 +923,23 @@ class MainActivity : AppCompatActivity() {
         }
         menu.findItem(checked)?.isChecked = true
         if (isTablet) fitActionIcons(menu)
+        val reading = t?.reading != null
+        menu.findItem(R.id.action_reading)?.apply {
+            isVisible = reading || t?.readable == true
+            setTitle(if (reading) R.string.reading_back else R.string.reading_mode)
+        }
+        menu.findItem(R.id.action_text_size)?.isVisible = reading
+        // What works on the page itself is not in the reading mode.
+        if (reading) {
+            for (id in intArrayOf(R.id.action_search, R.id.action_sign, R.id.action_annotate, R.id.action_pages, R.id.action_attachments, R.id.action_ocr, R.id.action_digital, R.id.action_view)) {
+                menu.findItem(id)?.isVisible = false
+            }
+            menu.findItem(R.id.action_go_to_page)?.isVisible = true
+        } else {
+            for (id in intArrayOf(R.id.action_search, R.id.action_sign, R.id.action_pages, R.id.action_attachments, R.id.action_ocr, R.id.action_digital)) {
+                menu.findItem(id)?.isVisible = true
+            }
+        }
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -927,6 +981,8 @@ class MainActivity : AppCompatActivity() {
             R.id.action_annotate -> current?.let { t -> if (annotBar.view === t.view) annotBar.close() else annotBar.open(t.view) }
             R.id.action_pages -> openPages()
             R.id.action_ocr -> recognizeText()
+            R.id.action_reading -> toggleReading()
+            R.id.action_text_size -> showTextOptions()
             R.id.action_attachments -> showAttachments()
             R.id.action_copy_text -> copyPageText()
             R.id.action_go_to_page -> askPage()
@@ -1038,16 +1094,141 @@ class MainActivity : AppCompatActivity() {
         if (isTablet) return
         val v = current?.view ?: return
         if (v.pageCount < 2) return
-        pageChip.text = getString(R.string.page_of, v.currentPage + 1, v.pageCount)
+        pageChip.text = getString(R.string.page_of, shownPage() + 1, v.pageCount)
         pageChip.visibility = View.VISIBLE
         main.removeCallbacks(hidePageChip)
         main.postDelayed(hidePageChip, 1500)
     }
 
-    /** Phones: the "back to the first page" button, once past the first page. */
+    /**
+     * The floating buttons: "back to the first page" (phones), once past the
+     * first page, and the reading mode, on PDFs with plenty of text.
+     */
     private fun updateToTop() {
-        val v = current?.view
-        toTop.isVisible = !isTablet && v != null && v.isVisible && v.currentPage >= 1 && !v.editingField && !v.writingInline
+        val t = current
+        val v = t?.view
+        val free = v != null && v.isVisible && !v.editingField && !v.writingInline
+        toTop.isVisible = !isTablet && (free || t?.reading?.readingOn == false) && shownPage() >= 1
+        val reading = t?.reading != null
+        readingButton.isVisible = t?.reading?.readingOn == false || (free && t?.readable == true && !annotBar.isOpen && v?.isPlacingSignature == false && Prefs.readingButton(this))
+        if (readingButton.tag != reading) {
+            readingButton.tag = reading
+            readingButton.setImageResource(if (reading) R.drawable.ic_doc else R.drawable.ic_reading)
+            val name = getString(if (reading) R.string.reading_back else R.string.reading_mode)
+            readingButton.contentDescription = name
+            readingButton.tooltipText = name
+        }
+        tools.isVisible = isTablet && !reading
+    }
+
+    /** The page shown, in the reading mode or not. */
+    private fun shownPage(): Int = current?.let { it.reading?.currentPage ?: it.view.currentPage } ?: 0
+
+    private fun goToPage(page: Int) {
+        val t = current ?: return
+        t.reading?.goToPage(page) ?: t.view.goToPage(page)
+    }
+
+    // -----------------------------------------------------------------------
+    // Reading mode
+    // -----------------------------------------------------------------------
+
+    /**
+     * Whether [d] has enough text for the reading mode. A moment after
+     * opening it: looking at its pages must not delay showing the first one.
+     */
+    private fun checkReadable(t: DocTab, d: PdfDocument) {
+        main.postDelayed({
+            if (t.doc !== d) return@postDelayed
+            PdfEngine.run({ d.readingModeAvailable() }) { r ->
+                if (t.doc !== d) return@run
+                t.readable = r.getOrDefault(false)
+                if (t === current) {
+                    updateToTop()
+                    invalidateOptionsMenu()
+                }
+            }
+        }, 500)
+    }
+
+    private fun toggleReading() {
+        val t = current ?: return
+        if (t.reading != null) return closeReading(t)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reading_confirm_title)
+            .setMessage(R.string.reading_confirm)
+            .setPositiveButton(R.string.reading_enter) { _, _ -> openReading(t) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openReading(t: DocTab) {
+        if (t.doc == null || t.reading != null || t !in docs) return
+        if (searchBar.isVisible) closeSearch()
+        annotBar.close()
+        // What was being written goes into the document first.
+        t.view.commitField {
+            val d = t.doc ?: return@commitField
+            if (t.reading != null || t !in docs) return@commitField
+            t.readingFrom = t.view.currentPage
+            val v = ReadingView(this, d, t.view.pageCount, t.readingFrom)
+            v.onStateChanged = {
+                if (t === current) {
+                    showPageChip()
+                    updateToTop()
+                }
+            }
+            v.onOpenUri = { openWebLink(it) }
+            t.reading = v
+            v.isVisible = t === current
+            container.addView(v, container.childCount - FLOATING)
+            t.view.visibility = View.GONE
+            if (t === current) {
+                v.requestFocus()
+                updateToTop()
+                invalidateOptionsMenu()
+            }
+        }
+    }
+
+    /** Back to the PDF, on the page that was being read. */
+    private fun closeReading(t: DocTab) {
+        val v = t.reading ?: return
+        val page = v.currentPage
+        t.reading = null
+        v.close()
+        container.removeView(v)
+        t.view.isVisible = t === current
+        if (page != t.readingFrom) t.view.goToPage(page)
+        if (t === current) {
+            t.view.requestFocus()
+            updateTools()
+            updateToTop()
+            invalidateOptionsMenu()
+        }
+    }
+
+    /** Reading mode: the size of the text and its font. */
+    private fun showTextOptions() {
+        val sheet = BottomSheetDialog(this)
+        sheet.setContentView(R.layout.sheet_reading)
+        sheet.findViewById<Slider>(R.id.reading_size)?.apply {
+            value = Prefs.readingSize(this@MainActivity).toFloat().coerceIn(valueFrom, valueTo)
+            addOnChangeListener { _, v, user -> if (user) current?.reading?.setTextSize(v.toInt()) }
+        }
+        sheet.findViewById<MaterialButtonToggleGroup>(R.id.reading_font)?.apply {
+            check(if (Prefs.readingSerif(this@MainActivity)) R.id.reading_serif else R.id.reading_sans)
+            addOnButtonCheckedListener { _, id, on -> if (on) current?.reading?.setSerif(id == R.id.reading_serif) }
+        }
+        // The text stays visible behind, to see how it changes.
+        sheet.window?.setDimAmount(0.1f)
+        sheet.show()
+    }
+
+    private fun openWebLink(u: String) {
+        if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("mailto:")) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
+        }
     }
 
     private fun askPage() {
@@ -1057,7 +1238,7 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             hint = getString(R.string.go_to_page_hint, n)
-            setText((v.currentPage + 1).toString())
+            setText((shownPage() + 1).toString())
             selectAll()
         }
         val pad = (20 * resources.displayMetrics.density).toInt()
@@ -1068,7 +1249,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.go_to_page)
             .setView(box)
-            .setPositiveButton(R.string.ok) { _, _ -> input.text.toString().toIntOrNull()?.let { v.goToPage(it - 1) } }
+            .setPositiveButton(R.string.ok) { _, _ -> input.text.toString().toIntOrNull()?.let { goToPage(it - 1) } }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -1095,8 +1276,11 @@ class MainActivity : AppCompatActivity() {
             e.keyCode == KeyEvent.KEYCODE_TAB -> switchTab(if (e.isShiftPressed) -1 else 1)
             e.keyCode == KeyEvent.KEYCODE_PAGE_DOWN -> switchTab(1)
             e.keyCode == KeyEvent.KEYCODE_PAGE_UP -> switchTab(-1)
-            e.keyCode == KeyEvent.KEYCODE_MOVE_HOME -> v?.goToPage(0)
-            e.keyCode == KeyEvent.KEYCODE_MOVE_END -> v?.goToPage(Int.MAX_VALUE)
+            e.keyCode == KeyEvent.KEYCODE_MOVE_HOME -> goToPage(0)
+            e.keyCode == KeyEvent.KEYCODE_MOVE_END -> goToPage(Int.MAX_VALUE)
+            // The reading mode: the size of the text; copying is the text's own.
+            current?.reading != null && ch == 'c' -> return false
+            current?.reading != null && (ch == '+' || ch == '=' || ch == '-') -> current?.reading?.setTextSize(Prefs.readingSize(this) + if (ch == '-') -1 else 1)
             e.keyCode == KeyEvent.KEYCODE_NUMPAD_ADD || ch == '+' || ch == '=' -> v?.zoomIn()
             e.keyCode == KeyEvent.KEYCODE_NUMPAD_SUBTRACT || ch == '-' -> v?.zoomOut()
             e.keyCode == KeyEvent.KEYCODE_NUMPAD_0 || ch == '0' -> v?.setFitMode(PdfPageView.Fit.WIDTH)
@@ -1154,7 +1338,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSearch() {
-        if (current?.doc == null) return
+        val t = current ?: return
+        if (t.doc == null) return
+        // The results are shown on the page.
+        closeReading(t)
         searchBar.visibility = View.VISIBLE
         searchInput.requestFocus()
         searchInput.selectAll()
@@ -1253,6 +1440,7 @@ class MainActivity : AppCompatActivity() {
             val handwritten = r.getOrNull() == true
             Signatures.showMenu(this, handwritten, onPlace = { id ->
                 t.view.startPlacingSignature(Signatures.library(this), id)
+                updateToTop()
                 Toast.makeText(this, R.string.sign_place_hint, Toast.LENGTH_LONG).show()
             }, onDigital = { signDigital(t, dynamicXfa = !handwritten) })
         }
@@ -1449,11 +1637,7 @@ class MainActivity : AppCompatActivity() {
             if (t === current) updateTitle()
         }
         for (path in r.openFiles) openAttachmentFile(File(path))
-        for (u in r.uris) {
-            if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("mailto:")) {
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
-            }
-        }
+        for (u in r.uris) openWebLink(u)
         r.submit?.let { url -> showError(getString(R.string.submit_unsupported, url)) }
     }
 
@@ -1622,6 +1806,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun reopenWith(t: DocTab, change: (PdfDocument) -> ByteArray, onError: (Throwable) -> Unit, onDone: (PdfDocument) -> Unit) {
         val d = t.doc ?: return
+        closeReading(t)
         val continuous = Prefs.continuousXfa(this)
         val password = t.password
         val name = t.file?.name ?: t.item.name
@@ -1646,6 +1831,7 @@ class MainActivity : AppCompatActivity() {
             t.view.setDocument(nd)
             t.view.goToPage(page)
             markModified(t)
+            checkReadable(t, nd)
             PdfEngine.run({ nd.digitalSignatures().isNotEmpty() }) { s -> t.signed = s.getOrDefault(t.signed) }
             onDone(nd)
         }
@@ -1747,6 +1933,9 @@ class MainActivity : AppCompatActivity() {
 
         /** A new document (a scan): it opens with unsaved changes. */
         const val EXTRA_NEW = "io.github.blzkz.formpdfreader.NEW"
+
+        /** Views of the page container over the documents: the page number and the floating buttons. */
+        private const val FLOATING = 3
 
         private const val ZOOM_FIT_WIDTH = 1
         private const val ZOOM_FIT_PAGE = 2

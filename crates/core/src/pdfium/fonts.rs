@@ -129,6 +129,20 @@ fn installed(k: Kind) -> Option<&'static str> {
     list.iter().copied().find(|name| fams.iter().any(|f| f == name))
 }
 
+/// Las fuentes estándar de PDF (las que un PDF puede usar sin incrustarlas
+/// ni decir sus medidas). PDFium trae las suyas, con las medidas correctas.
+fn is_standard(face: &str) -> bool {
+    ["Times-", "Helvetica", "Courier"].iter().any(|f| face.strip_prefix(f).is_some_and(|r| matches!(r, "" | "Roman" | "Bold" | "Italic" | "BoldItalic" | "-Bold" | "-Oblique" | "-BoldOblique")))
+}
+
+/// En Android no hay ninguna fuente con las medidas de Times, Helvetica y
+/// Courier: con Noto Serif o Roboto las palabras se montarían unas en otras.
+/// Mejor las que trae PDFium. (Solo para el alfabeto latino, que es lo que
+/// tienen; Linux y Windows tienen equivalentes con las mismas medidas.)
+fn use_built_in(face: &str, charset: c_int) -> bool {
+    cfg!(target_os = "android") && charset <= sys::FXFONT_DEFAULT_CHARSET as c_int && is_standard(face)
+}
+
 fn alias_needed(alias: &str) -> bool {
     // Solo se registra el alias si la fuente real no está instalada.
     let k = classify(alias);
@@ -175,6 +189,9 @@ unsafe extern "C" fn map_font(
         let (w, i) = inner(p);
         let Some(f) = i.MapFont else { return std::ptr::null_mut() };
         let name = if face.is_null() { String::new() } else { CStr::from_ptr(face).to_string_lossy().into_owned() };
+        if use_built_in(&name, charset) {
+            return std::ptr::null_mut();
+        }
         let sub = substitute(&name);
         let r = match sub {
             Some(s) => {
@@ -268,5 +285,20 @@ pub fn install() {
         // Vive durante todo el proceso: PDFium guarda el puntero.
         let ptr = Box::into_raw(wrapper);
         sys::FPDF_SetSystemFontInfo(ptr as *mut sys::FPDF_SYSFONTINFO);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_standard;
+
+    #[test]
+    fn fuentes_estandar() {
+        for f in ["Times-Roman", "Times-BoldItalic", "Helvetica", "Helvetica-Oblique", "Courier", "Courier-Bold"] {
+            assert!(is_standard(f), "{f}");
+        }
+        for f in ["Times New Roman", "Helvetica Neue", "Courier New", "Arial", "BdE Neue Helvetica 55 Roman"] {
+            assert!(!is_standard(f), "{f}");
+        }
     }
 }
