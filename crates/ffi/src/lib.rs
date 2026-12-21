@@ -662,6 +662,78 @@ impl SignatureLibrary {
 }
 
 // ---------------------------------------------------------------------------
+// Reading mode
+// ---------------------------------------------------------------------------
+
+/// What a block of the reading mode is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ReadingKind {
+    Heading,
+    Paragraph,
+    /// An item of a list (its bullet or number in `ReadingBlock::marker`).
+    ListItem,
+    /// Fixed width text, with its line breaks.
+    Code,
+    /// The part of the page in `ReadingBlock::rect`, to show as a picture.
+    Image,
+}
+
+/// Text with the same style.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ReadingSpan {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub superscript: bool,
+    /// Where it links to: an address, or a page of the document (from 0).
+    pub uri: Option<String>,
+    pub page: Option<u32>,
+}
+
+/// A paragraph, a heading, a picture… of a page, to be laid out again for
+/// the screen.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ReadingBlock {
+    pub kind: ReadingKind,
+    /// Of a heading: from 1 (the largest) to 3.
+    pub level: u8,
+    pub spans: Vec<ReadingSpan>,
+    pub marker: String,
+    /// Of a list inside another: how deep.
+    pub indent: u8,
+    /// Smaller than the normal text (notes, captions).
+    pub small: bool,
+    /// Where it is on the page, in points from its top left corner.
+    pub rect: PageRect,
+}
+
+fn reading_block(b: form_pdf_reader::reflow::Block) -> ReadingBlock {
+    use form_pdf_reader::pdfium::Link;
+    use form_pdf_reader::reflow::BlockKind as K;
+    let (kind, level) = match b.kind {
+        K::Heading(l) => (ReadingKind::Heading, l),
+        K::Paragraph => (ReadingKind::Paragraph, 0),
+        K::ListItem => (ReadingKind::ListItem, 0),
+        K::Code => (ReadingKind::Code, 0),
+        K::Image => (ReadingKind::Image, 0),
+    };
+    let spans = b
+        .spans
+        .into_iter()
+        .map(|s| {
+            let (uri, page) = match s.link {
+                Some(Link::Uri(u)) => (Some(u), None),
+                Some(Link::Page(p)) => (None, Some(p as u32)),
+                None => (None, None),
+            };
+            ReadingSpan { text: s.text, bold: s.bold, italic: s.italic, superscript: s.superscript, uri, page }
+        })
+        .collect();
+    let r = b.rect;
+    ReadingBlock { kind, level, spans, marker: b.marker, indent: b.indent, small: b.small, rect: PageRect { left: r.l, top: r.t, right: r.r, bottom: r.b } }
+}
+
+// ---------------------------------------------------------------------------
 // Document
 // ---------------------------------------------------------------------------
 
@@ -1208,6 +1280,20 @@ impl PdfDocument {
         let p = usize_page(page);
         let n = doc.text_char_count(p);
         doc.text_range(p, 0, n)
+    }
+
+    // ---- Reading mode ----
+
+    /// The document reads well in the reading mode: it has plenty of running
+    /// text and is not a form to fill in (nor a dynamic one).
+    pub fn reading_mode_available(&self) -> bool {
+        self.lock().reading_mode_available()
+    }
+
+    /// A page for the reading mode: its text, laid out as paragraphs, and its
+    /// pictures. A paragraph split between two pages is whole in the first.
+    pub fn reading_page(&self, page: u32) -> Vec<ReadingBlock> {
+        self.lock().reflow_page(usize_page(page)).into_iter().map(reading_block).collect()
     }
 
     // ---- Annotations ----

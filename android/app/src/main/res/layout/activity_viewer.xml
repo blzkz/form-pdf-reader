@@ -249,6 +249,19 @@
             android:tooltipText="@string/to_top"
             android:visibility="gone"
             app:srcCompat="@drawable/ic_to_top" />
+
+        <!-- Reading mode, on PDFs with plenty of text; in it, back to the PDF. -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/reading"
+            style="?attr/floatingActionButtonSmallSecondaryStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="16dp"
+            android:contentDescription="@string/reading_mode"
+            android:tooltipText="@string/reading_mode"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_reading" />
     </FrameLayout>
 
     <!-- Annotating: tools, colours, options and Done. -->

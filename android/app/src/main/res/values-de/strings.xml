@@ -279,4 +279,20 @@
     <string name="ocr_nothing">Keine gescannten Seiten: Das Dokument enthält bereits Text.</string>
     <string name="ocr_unavailable">Die Texterkennung ist nicht verfügbar.</string>
     <string name="ocr_error">Der Text konnte nicht erkannt werden: %1$s</string>
+
+    <!-- Reading mode. -->
+    <string name="reading_mode">Lesemodus</string>
+    <string name="reading_back">Zurück zur PDF</string>
+    <string name="reading_confirm_title">Zum Lesemodus wechseln?</string>
+    <string name="reading_confirm">Der Text wird neu angeordnet, damit Sie ihn auf diesem Bildschirm bequem lesen können, ohne zu zoomen oder seitlich zu scrollen. Die PDF ändert sich nicht, und Sie können jederzeit zurück.</string>
+    <string name="reading_enter">Lesemodus</string>
+    <string name="reading_text">Textdarstellung</string>
+    <string name="reading_size">Textgröße</string>
+    <string name="reading_font">Schrift</string>
+    <string name="reading_sans">Serifenlos</string>
+    <string name="reading_serif">Mit Serifen</string>
+    <string name="reading_image">Bild von Seite %1$d. Zum Vergrößern tippen</string>
+    <string name="reading_section">Lesen</string>
+    <string name="reading_button">Schaltfläche für den Lesemodus</string>
+    <string name="reading_button_help">Zeigt bei PDFs mit viel Text eine schwebende Schaltfläche, um sie für den Bildschirm neu angeordnet zu lesen. Sie ist auch immer im Menü des Dokuments.</string>
 </resources>

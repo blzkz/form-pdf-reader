@@ -2,6 +2,7 @@
 pub mod i18n;
 pub mod pades;
 pub mod pdfium;
+pub mod reflow;
 pub mod scan;
 #[cfg(feature = "ocr")]
 pub mod ocr;

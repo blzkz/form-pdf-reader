@@ -279,4 +279,20 @@
     <string name="ocr_nothing">Não há páginas digitalizadas: o documento já tem texto.</string>
     <string name="ocr_unavailable">O reconhecimento de texto não está disponível.</string>
     <string name="ocr_error">Não foi possível reconhecer o texto: %1$s</string>
+
+    <!-- Reading mode. -->
+    <string name="reading_mode">Modo de leitura</string>
+    <string name="reading_back">Voltar ao PDF</string>
+    <string name="reading_confirm_title">Passar ao modo de leitura?</string>
+    <string name="reading_confirm">O texto é redisposto para o ler com conforto neste ecrã, sem ampliar nem andar para os lados. O PDF não muda e pode voltar quando quiser.</string>
+    <string name="reading_enter">Modo de leitura</string>
+    <string name="reading_text">Aspeto do texto</string>
+    <string name="reading_size">Tamanho do texto</string>
+    <string name="reading_font">Tipo de letra</string>
+    <string name="reading_sans">Sem serifas</string>
+    <string name="reading_serif">Com serifas</string>
+    <string name="reading_image">Imagem da página %1$d. Toque para a ampliar</string>
+    <string name="reading_section">Leitura</string>
+    <string name="reading_button">Botão do modo de leitura</string>
+    <string name="reading_button_help">Mostra um botão flutuante nos PDF com muito texto para os ler redispostos no ecrã. Também está sempre no menu do documento.</string>
 </resources>
