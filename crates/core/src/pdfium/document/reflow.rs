@@ -331,8 +331,6 @@ unsafe fn read_words(tp: sys::FPDF_TEXTPAGE, view: &ToView, links: &[Rect], good
         let mut font: (sys::FPDF_PAGEOBJECT, FontStyle) = (std::ptr::null_mut(), FontStyle::default());
         let mut style = FontStyle::default();
         let mut high: Option<u32> = None;
-        // Tras un espacio que ha puesto PDFium.
-        let mut guessed = false;
         for i in 0..n {
             let mut code = sys::FPDFText_GetUnicode(tp, i);
             match code {
@@ -356,11 +354,7 @@ unsafe fn read_words(tp: sys::FPDF_TEXTPAGE, view: &ToView, links: &[Rect], good
                 c => char::from_u32(c).unwrap_or(' '),
             };
             if c.is_whitespace() || c.is_control() || c == '\u{200B}' {
-                // Los que añade PDFium donde ve un hueco se comprueban
-                // después: con otra fuente en lugar de la del PDF, se
-                // equivoca y parte palabras.
-                guessed = open && c == ' ' && sys::FPDFText_IsGenerated(tp, i) == 1;
-                open = guessed;
+                open = false;
                 continue;
             }
             if sys::FPDFText_HasUnicodeMapError(tp, i) == 1 {
@@ -405,9 +399,6 @@ unsafe fn read_words(tp: sys::FPDF_TEXTPAGE, view: &ToView, links: &[Rect], good
             }
             let (cx, cy) = ((bx.l + bx.r) / 2.0, base - 0.3 * size);
             let link = links.iter().position(|k| cx >= k.l && cx <= k.r && cy >= k.t && cy <= k.b);
-            if std::mem::take(&mut guessed) && out.last().is_some_and(|w| left - w.r > 0.05 * size) {
-                open = false;
-            }
             if open && let Some(w) = out.last_mut() {
                 // Otra línea, o lejos: otra palabra.
                 let em = w.size.max(size);
